@@ -90,13 +90,12 @@ func loadSignupNotifyState(conn *models.Connection) (map[string]string, bool) {
 	if !conn.IsConnect() {
 		return nil, false
 	}
-	manager := models.NewFetchcacheManager(conn)
-	item := manager.GetWhere([]interface{}{models.Where{Column: "cachekey", Value: signupNotifyStateKey, Compare: "="}})
+	payload := clients.LoadStored(conn, signupNotifyStateKey)
 	state := map[string]string{}
-	if item == nil || item.Payload == "" {
+	if payload == "" {
 		return state, true // 첫 실행 — 전부 기준선만 잡힌다
 	}
-	if err := json.Unmarshal([]byte(item.Payload), &state); err != nil {
+	if err := json.Unmarshal([]byte(payload), &state); err != nil {
 		log.Error().Str("service", "signup-notify").Msg(err.Error())
 		return nil, false
 	}
@@ -108,14 +107,5 @@ func saveSignupNotifyState(conn *models.Connection, state map[string]string) {
 	if err != nil {
 		return
 	}
-	manager := models.NewFetchcacheManager(conn)
-	now := time.Now().Format("2006-01-02 15:04:05")
-	item := manager.GetWhere([]interface{}{models.Where{Column: "cachekey", Value: signupNotifyStateKey, Compare: "="}})
-	if item == nil {
-		manager.Insert(&models.Fetchcache{Cachekey: signupNotifyStateKey, Payload: string(buf), Fetchedat: now})
-	} else {
-		item.Payload = string(buf)
-		item.Fetchedat = now
-		manager.Update(item)
-	}
+	clients.SaveStored(conn, signupNotifyStateKey, buf)
 }

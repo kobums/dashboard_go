@@ -11,7 +11,6 @@ import (
 	"math"
 	"strings"
 	"sync"
-	"time"
 
 	"dashboard/global/config"
 	"dashboard/global/log"
@@ -238,12 +237,12 @@ var defaultDietTargets = DietTargets{
 }
 
 func GetDietTargets(conn *models.Connection) DietTargets {
-	item := models.NewFetchcacheManager(conn).GetWhere([]interface{}{models.Where{Column: "cachekey", Value: dietTargetsKey, Compare: "="}})
-	if item == nil || item.Payload == "" {
+	payload := LoadStored(conn, dietTargetsKey)
+	if payload == "" {
 		return defaultDietTargets
 	}
 	t := defaultDietTargets
-	if err := json.Unmarshal([]byte(item.Payload), &t); err != nil {
+	if err := json.Unmarshal([]byte(payload), &t); err != nil {
 		return defaultDietTargets
 	}
 	return t
@@ -264,13 +263,5 @@ func SaveDietTargets(t DietTargets) error {
 		return errors.New("db connection failed")
 	}
 	defer conn.Close()
-	manager := models.NewFetchcacheManager(conn)
-	now := time.Now().Format("2006-01-02 15:04:05")
-	item := manager.GetWhere([]interface{}{models.Where{Column: "cachekey", Value: dietTargetsKey, Compare: "="}})
-	if item == nil {
-		return manager.Insert(&models.Fetchcache{Cachekey: dietTargetsKey, Payload: string(buf), Fetchedat: now})
-	}
-	item.Payload = string(buf)
-	item.Fetchedat = now
-	return manager.Update(item)
+	return SaveStored(conn, dietTargetsKey, buf)
 }

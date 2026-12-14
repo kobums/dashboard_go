@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"io"
 	"sync"
-	"time"
 
 	webpush "github.com/SherClockHolmes/webpush-go"
 
@@ -24,13 +23,12 @@ const pushSubsKey = "push_subscriptions"
 var pushMutex sync.Mutex // 구독 read-modify-write 직렬화 (싱글 유저라 경합은 드물지만 안전하게)
 
 func loadSubscriptions(conn *models.Connection) []webpush.Subscription {
-	manager := models.NewFetchcacheManager(conn)
-	item := manager.GetWhere([]interface{}{models.Where{Column: "cachekey", Value: pushSubsKey, Compare: "="}})
-	if item == nil || item.Payload == "" {
+	payload := LoadStored(conn, pushSubsKey)
+	if payload == "" {
 		return []webpush.Subscription{}
 	}
 	var subs []webpush.Subscription
-	if err := json.Unmarshal([]byte(item.Payload), &subs); err != nil {
+	if err := json.Unmarshal([]byte(payload), &subs); err != nil {
 		log.Error().Str("push", pushSubsKey).Msg(err.Error())
 		return []webpush.Subscription{}
 	}
@@ -43,16 +41,7 @@ func saveSubscriptions(conn *models.Connection, subs []webpush.Subscription) {
 		log.Error().Str("push", pushSubsKey).Msg(err.Error())
 		return
 	}
-	manager := models.NewFetchcacheManager(conn)
-	now := time.Now().Format("2006-01-02 15:04:05")
-	item := manager.GetWhere([]interface{}{models.Where{Column: "cachekey", Value: pushSubsKey, Compare: "="}})
-	if item == nil {
-		manager.Insert(&models.Fetchcache{Cachekey: pushSubsKey, Payload: string(buf), Fetchedat: now})
-	} else {
-		item.Payload = string(buf)
-		item.Fetchedat = now
-		manager.Update(item)
-	}
+	SaveStored(conn, pushSubsKey, buf)
 }
 
 // AddPushSubscription 은 브라우저 구독을 저장한다 (endpoint 기준 중복 갱신).
