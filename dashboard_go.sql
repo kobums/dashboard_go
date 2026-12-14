@@ -118,12 +118,13 @@ CREATE TABLE IF NOT EXISTS dashboard.liftset_tb (
   KEY idx_liftset_date (ls_date)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- ── 노션 식단 일지 복제본 ────────────────────────────────────────────────
--- 원본은 노션 「식단 일지」 DB(음식 1개 = 1행). clients/dietsync.go 가 lift 와 같은 주기로 전체 교체.
--- buildtool-model 대상 아님 — 수기 SQL(clients/dietsync.go, controllers/rest/diet.go)로만 다룬다.
+-- ── 노션 식단 기록 복제본 ────────────────────────────────────────────────
+-- 원본은 노션 「식단 기록」 DB(하루 1페이지 + 본문 표, 표 행 1개 = 1행). services/dietsync.go 가 10분마다(+쓰기 직후)
+-- clients.SyncDiet 로 전체 교체 (읽기 clients/dietday.go, 쓰기 clients/dietdaywrite.go).
+-- buildtool-model 대상 아님 — 수기 SQL(clients/diet.go, controllers/rest/diet.go)로만 다룬다.
 CREATE TABLE IF NOT EXISTS dashboard.diet_tb (
   dt_id         BIGINT NOT NULL AUTO_INCREMENT,
-  dt_notionid   VARCHAR(40)  NOT NULL,
+  dt_notionid   VARCHAR(40)  NOT NULL,                -- 'r:'+표 행 블록 id, 보정·끼니 텍스트 행은 '페이지id#순번'
   dt_date       DATE         NOT NULL,
   dt_meal       VARCHAR(10)  NOT NULL DEFAULT '',   -- 아침/점심/운동 전/저녁/간식
   dt_food       VARCHAR(200) NOT NULL DEFAULT '',
@@ -132,7 +133,7 @@ CREATE TABLE IF NOT EXISTS dashboard.diet_tb (
   dt_protein    DOUBLE       NOT NULL DEFAULT 0,
   dt_carbs      DOUBLE       NOT NULL DEFAULT 0,
   dt_fat        DOUBLE       NOT NULL DEFAULT 0,
-  dt_foodcode   VARCHAR(40)  NOT NULL DEFAULT '',   -- 식약처 식품코드
+  dt_foodcode   VARCHAR(40)  NOT NULL DEFAULT '',   -- 식약처 식품코드 (「식단 기록」 표에 칸이 없어 현재 항상 빈 값)
   dt_memo       TEXT         NOT NULL DEFAULT '',
   dt_createddate DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (dt_id),
