@@ -26,7 +26,7 @@ func NewSignupsSince(since map[string]string) ([]NewSignup, map[string]string) {
 	defer conn.Close()
 
 	now := time.Now()
-	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
+	today := startOfDay(now)
 	next := map[string]string{}
 	var found []NewSignup
 

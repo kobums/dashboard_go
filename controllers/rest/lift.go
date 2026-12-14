@@ -13,7 +13,6 @@ package rest
 
 import (
 	"fmt"
-	"math"
 	"slices"
 	"sort"
 	"strings"
@@ -65,8 +64,6 @@ func (s liftSessionStats) metric() float64 {
 	}
 	return s.E1rm
 }
-
-func round1(v float64) float64 { return math.Round(v*10) / 10 }
 
 func notionUrl(id string) string {
 	return "https://www.notion.so/" + strings.ReplaceAll(id, "-", "")
@@ -202,12 +199,6 @@ func sessionSummary(s liftSession, st liftSessionStats) map[string]interface{} {
 		"sets":      len(s.Main),
 		"mainText":  s.MainText,
 	}
-}
-
-// mondayOf 는 date 가 속한 주의 월요일.
-func mondayOf(t time.Time) time.Time {
-	offset := (int(t.Weekday()) + 6) % 7
-	return time.Date(t.Year(), t.Month(), t.Day()-offset, 0, 0, 0, 0, time.Local)
 }
 
 func (c *LiftController) Overview() {
@@ -548,20 +539,7 @@ func (c *LiftController) Calendar(month string) {
 		rows.Close()
 	}
 
-	metrics := map[string]map[string]float64{} // date → name → qty
-	if rows, err := conn.Query("SELECT hm_metricdate, hm_name, hm_qty FROM healthmetric_tb WHERE hm_name IN ('steps','weight') AND hm_metricdate BETWEEN ? AND ?", from, to); err == nil {
-		for rows.Next() {
-			var d, name string
-			var q float64
-			if rows.Scan(&d, &name, &q) == nil {
-				if metrics[d[:10]] == nil {
-					metrics[d[:10]] = map[string]float64{}
-				}
-				metrics[d[:10]][name] = q
-			}
-		}
-		rows.Close()
-	}
+	metrics := loadDailyMetrics(conn, from, to, "steps", "weight") // date → name → qty
 
 	days := []map[string]interface{}{}
 	for t := start; !t.After(end); t = t.AddDate(0, 0, 1) {

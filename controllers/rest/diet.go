@@ -199,7 +199,7 @@ func (c *DietController) Summary(days int) {
 	}
 	now := time.Now()
 	today := now.Format("2006-01-02")
-	start := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.Local).AddDate(0, 0, -(days - 1))
+	start := startOfDay(now).AddDate(0, 0, -(days - 1))
 	from := start.Format("2006-01-02")
 
 	conn := c.NewConnection()
@@ -216,22 +216,8 @@ func (c *DietController) Summary(days int) {
 	}
 	training := trainingDates(conn, from, today)
 
-	metric := map[string]map[string]float64{}
-	if rows, err := conn.Query("SELECT hm_metricdate, hm_name, hm_qty FROM healthmetric_tb WHERE hm_name IN ('active_energy','weight') AND hm_metricdate BETWEEN ? AND ?", from, today); err == nil {
-		for rows.Next() {
-			var d, name string
-			var q float64
-			if rows.Scan(&d, &name, &q) == nil {
-				if metric[d[:10]] == nil {
-					metric[d[:10]] = map[string]float64{}
-				}
-				metric[d[:10]][name] = q
-			}
-		}
-		rows.Close()
-	}
+	metric := loadDailyMetrics(conn, from, today, "active_energy", "weight")
 
-	r1 := func(v float64) float64 { return math.Round(v*10) / 10 }
 	type dayAgg struct {
 		date, dayType string
 		logged        bool
@@ -247,7 +233,7 @@ func (c *DietController) Summary(days int) {
 		dt, _ := dietDayType(d, today, training)
 		tot, logged := intake[d]
 		active := metric[d]["active_energy"]
-		weight := r1(metric[d]["weight"])
+		weight := round1(metric[d]["weight"])
 		var burn, balance interface{}
 		a := dayAgg{date: d, dayType: dt, logged: logged, totals: tot.Round(), target: targetFor(targets, dt), weight: weight}
 		if logged {
@@ -298,10 +284,10 @@ func (c *DietController) Summary(days int) {
 			avgBalance = math.Round(balSum / n)
 		}
 		if wCount > 0 {
-			w := r1(wSum / float64(wCount))
+			w := round1(wSum / float64(wCount))
 			avgWeight = w
 			if pw, ok := prevWeight.(float64); ok {
-				weightDelta = r1(w - pw)
+				weightDelta = round1(w - pw)
 			}
 			prevWeight = w
 		}

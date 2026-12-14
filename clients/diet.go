@@ -32,9 +32,11 @@ func (m Macros) Add(o Macros) Macros {
 }
 
 func (m Macros) Round() Macros {
-	r := func(v float64) float64 { return math.Round(v*10) / 10 }
-	return Macros{r(m.Kcal), r(m.Protein), r(m.Carbs), r(m.Fat)}
+	return Macros{round1(m.Kcal), round1(m.Protein), round1(m.Carbs), round1(m.Fat)}
 }
+
+// round1 은 소수 첫째 자리 반올림 (영양소 합계·노션 표 숫자 표기).
+func round1(v float64) float64 { return math.Round(v*10) / 10 }
 
 // ── 동기화 ────────────────────────────────────────────────────────────────
 

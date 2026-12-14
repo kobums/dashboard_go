@@ -178,7 +178,7 @@ func fetchSignupSummary() ([]byte, error) {
 	defer conn.Close()
 
 	now := time.Now()
-	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
+	today := startOfDay(now)
 	yesterday := today.AddDate(0, 0, -1)
 	week := mondayOf(now)
 	lastWeek := week.AddDate(0, 0, -7)
@@ -265,7 +265,7 @@ func fetchSignupSummary() ([]byte, error) {
 
 // fetchActivity — 활동 소스들을 UNION ALL 로 합쳐 기간별 고유 유저를 센다. 테이블이 작아(수천 행) 인덱스 없이 충분.
 func fetchActivity(conn *models.Connection, s signupService, now time.Time) *activityStat {
-	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
+	today := startOfDay(now)
 	week := mondayOf(now)
 	lastWeek := week.AddDate(0, 0, -7)
 	firstWeek := week.AddDate(0, 0, -7*(signupWeeks-1))

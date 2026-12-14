@@ -35,7 +35,7 @@ func dietDayRowBlockId(id string) (string, bool) {
 
 // fmtDietNum 은 노션 표 표기(천 단위 쉼표, 소수 1자리까지)로 쓴다: 2445 → "2,445", 1.25 → "1.3"
 func fmtDietNum(v float64) string {
-	v = math.Round(v*10) / 10
+	v = round1(v)
 	whole, frac := math.Modf(math.Abs(v))
 	s := fmt.Sprintf("%d", int64(whole))
 	for i := len(s) - 3; i > 0; i -= 3 {

@@ -99,7 +99,7 @@ func fetchServiceDetail(s *signupService, days int) ([]byte, error) {
 	defer conn.Close()
 
 	now := time.Now()
-	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
+	today := startOfDay(now)
 	week := mondayOf(now)
 	firstWeek := week.AddDate(0, 0, -7*(detailWeeks-1))
 	firstDay := today.AddDate(0, 0, -(days - 1))

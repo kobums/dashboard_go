@@ -106,7 +106,7 @@ func (c *NotifyController) runCheck(mode string) notifyResult {
 		}
 	}
 
-	base := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.Local)
+	base := startOfDay(now)
 	if mode == "morning" {
 		base = base.AddDate(0, 0, -1)
 	}

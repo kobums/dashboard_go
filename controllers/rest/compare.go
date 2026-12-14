@@ -62,7 +62,7 @@ func (c *CompareController) Compare(dateStr string) {
 	if err != nil {
 		base = time.Now()
 	}
-	base = time.Date(base.Year(), base.Month(), base.Day(), 0, 0, 0, 0, time.Local)
+	base = startOfDay(base)
 	memoKey := base.Format("2006-01-02")
 
 	if v, ok := compareMemo.Load(memoKey); ok {
