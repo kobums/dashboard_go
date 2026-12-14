@@ -14,8 +14,6 @@ import (
 	"dashboard/global/log"
 )
 
-const dashboardURL = "https://dashboard.gowoobro.com"
-
 var notifySchedule = []struct {
 	hour int
 	mode string
@@ -75,9 +73,9 @@ func sendScheduledNotify(mode string) {
 		priority = 4 // 저녁 경고는 high
 	}
 
-	if err := clients.SendNtfy(title, body, dashboardURL, priority); err != nil {
+	if err := clients.SendNtfy(title, body, clients.DashboardURL, priority); err != nil {
 		log.Error().Str("service", "notify-scheduler").Msg(err.Error())
 	}
-	clients.SendWebPush(title, body, dashboardURL)
+	clients.SendWebPush(title, body, clients.DashboardURL)
 	log.Info().Str("service", "notify-scheduler").Str("mode", mode).Str("title", title).Msg("sent")
 }

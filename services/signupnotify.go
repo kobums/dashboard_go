@@ -67,7 +67,7 @@ func signupNotifyMessage(found []rest.NewSignup) (string, string, string) {
 		total += f.Count
 		lines = append(lines, fmt.Sprintf("%s +%d (오늘 %d명)", f.Name, f.Count, f.Today))
 	}
-	click := dashboardURL + "/services"
+	click := clients.DashboardURL + "/services"
 	if len(found) == 1 {
 		click += "/" + found[0].Key
 	}
