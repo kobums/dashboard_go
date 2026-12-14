@@ -101,7 +101,7 @@ ntfy(`clients/ntfy.go`, JSON publish — 한글 헤더 문제 없음)와 웹푸�
 
 알림 푸시 키(둘 다 없으면 스케줄러 비활성):
 - `NOTION_TOKEN` — 노션 내부 integration 시크릿 (「운동 계획 — 4분할」 페이지에 연결 필요). 비우면 웨이트 동기화 비활성. `NOTION_LOG_DS`/`NOTION_DAY_DS` 로 data source id 변경 가능(기본값 내장)
-- `FOOD_API_KEY` — 공공데이터포털 「식품의약품안전처_식품영양성분DB정보」 일반 인증키(Decoding). 비우면 식단 음식 검색만 비활성(자주 먹은 음식·직접 입력은 동작). `NOTION_DIET_DS` 로 식단 data source 변경 가능. `FOOD_API_URL` — 요청주소(기본 `…/FoodNtrCpntDbInfo03/getFoodNtrCpntDbInq03`), 서비스 버전이 바뀌면 활용신청 상세의 요청주소로
+- `FOOD_API_KEY` — 공공데이터포털 「식품의약품안전처_식품영양성분DB정보」 일반 인증키(Decoding). 비우면 식단 음식 검색만 비활성(자주 먹은 음식·직접 입력은 동작). 식단 data source 는 `NOTION_DIET_DAY_DS`(「식단 기록」)로 변경 가능. `FOOD_API_URL` — 요청주소(기본 `…/FoodNtrCpntDbInfo03/getFoodNtrCpntDbInq03`), 서비스 버전이 바뀌면 활용신청 상세의 요청주소로
 - `NTFY_TOPIC` — 공개 ntfy.sh 는 토픽 이름이 곧 비밀번호, 추측 불가능하게. `NTFY_SERVER`(기본 https://ntfy.sh)
 - `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` — 웹푸시. 생성: `webpush.GenerateVAPIDKeys()` (SherClockHolmes/webpush-go)
 

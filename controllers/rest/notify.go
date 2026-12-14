@@ -289,19 +289,6 @@ func buildSummary(mode string, alerts []notifyAlert, behindCount int, weekdayLab
 	return "어제(" + weekdayLabel + ") 결과\n" + strings.Join(lines, "\n")
 }
 
-// subjectParticle 은 마지막 글자의 받침 유무로 이/가 를 고른다.
-func subjectParticle(word string) string {
-	runes := []rune(word)
-	if len(runes) == 0 {
-		return "가"
-	}
-	last := runes[len(runes)-1]
-	if last >= 0xAC00 && last <= 0xD7A3 && (last-0xAC00)%28 != 0 {
-		return "이"
-	}
-	return "가"
-}
-
 func formatNum(v float64) string {
 	n := int64(v + 0.5)
 	s := fmt.Sprintf("%d", n)
