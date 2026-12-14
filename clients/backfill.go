@@ -55,7 +55,7 @@ func fetchGithubCreatedAt() (time.Time, error) {
 func BackfillDev() (map[string]int, error) {
 	conn := models.NewConnection()
 	if conn == nil {
-		return nil, fmt.Errorf("db connection failed")
+		return nil, errNoDB
 	}
 	defer conn.Close()
 

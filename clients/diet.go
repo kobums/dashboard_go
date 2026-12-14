@@ -53,7 +53,7 @@ func SyncDiet() error {
 	dietSyncMutex.Lock()
 	defer dietSyncMutex.Unlock()
 	if config.NotionToken == "" {
-		return errors.New("NOTION_TOKEN 미설정")
+		return errNotionDisabled
 	}
 
 	rows, err := fetchDietDayRows()
@@ -63,7 +63,7 @@ func SyncDiet() error {
 
 	conn := models.NewConnection()
 	if conn == nil {
-		return errors.New("db connection failed")
+		return errNoDB
 	}
 	defer conn.Close()
 	tx, err := conn.Conn.Begin()
@@ -109,7 +109,7 @@ type DietLogInput struct {
 }
 
 func (in DietLogInput) validate() error {
-	if err := validLiftDate(in.Date); err != nil {
+	if err := validDate(in.Date); err != nil {
 		return err
 	}
 	if !slices.Contains(DietMeals, in.Meal) {
@@ -132,7 +132,7 @@ func SaveDietLog(in DietLogInput) (string, error) {
 		return "", err
 	}
 	if config.NotionToken == "" {
-		return "", errors.New("NOTION_TOKEN 미설정")
+		return "", errNotionDisabled
 	}
 	dietWriteMutex.Lock()
 	defer dietWriteMutex.Unlock()
@@ -174,15 +174,15 @@ func DeleteDietLog(id string) error {
 
 // CopyDiet 는 from 날짜의 기록(meal 이 있으면 그 끼니만)을 to 날짜로 복사한다. 복사한 개수를 반환.
 func CopyDiet(from, to, meal string) (int, error) {
-	if err := validLiftDate(from); err != nil {
+	if err := validDate(from); err != nil {
 		return 0, err
 	}
-	if err := validLiftDate(to); err != nil {
+	if err := validDate(to); err != nil {
 		return 0, err
 	}
 	conn := models.NewConnection()
 	if conn == nil {
-		return 0, errors.New("db connection failed")
+		return 0, errNoDB
 	}
 	q := "SELECT dt_meal, dt_food, dt_grams, dt_kcal, dt_protein, dt_carbs, dt_fat, dt_foodcode, dt_memo FROM diet_tb WHERE dt_date = ? AND dt_food <> ?"
 	args := []interface{}{from, dietDayAdjustFood}
@@ -263,7 +263,7 @@ func SaveDietTargets(t DietTargets) error {
 	buf, _ := json.Marshal(t)
 	conn := models.NewConnection()
 	if conn == nil {
-		return errors.New("db connection failed")
+		return errNoDB
 	}
 	defer conn.Close()
 	return SaveStored(conn, dietTargetsKey, buf)

@@ -6,10 +6,14 @@ package clients
 // 영구 저장 키는 TTL·stale 갱신이 없어야 하므로 GetCached 대신 LoadStored/SaveStored 를 쓴다.
 
 import (
+	"errors"
 	"time"
 
 	"dashboard/models"
 )
+
+// errNoDB 는 DB 연결을 열지 못했을 때.
+var errNoDB = errors.New("db connection failed")
 
 // fetchcacheItem 은 cachekey 행을 찾는다 (없으면 nil).
 func fetchcacheItem(conn *models.Connection, key string) *models.Fetchcache {

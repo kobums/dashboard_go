@@ -41,7 +41,8 @@ type LiftLogInput struct {
 	Memo      string  `json:"memo"`
 }
 
-func validLiftDate(date string) error {
+// validDate 는 YYYY-MM-DD 형식인지 본다 (웨이트·식단 입력 공용).
+func validDate(date string) error {
 	if _, err := time.Parse("2006-01-02", date); err != nil {
 		return fmt.Errorf("날짜 형식은 YYYY-MM-DD")
 	}
@@ -54,7 +55,7 @@ func SaveLiftLog(in LiftLogInput) (string, error) {
 	in.Warmup = strings.TrimSpace(in.Warmup)
 	in.Main = strings.TrimSpace(in.Main)
 	in.Target = strings.TrimSpace(in.Target)
-	if err := validLiftDate(in.Date); err != nil {
+	if err := validDate(in.Date); err != nil {
 		return "", err
 	}
 	if in.Name == "" {
@@ -66,7 +67,7 @@ func SaveLiftLog(in LiftLogInput) (string, error) {
 		}
 	}
 	if config.NotionToken == "" {
-		return "", fmt.Errorf("NOTION_TOKEN 미설정")
+		return "", errNotionDisabled
 	}
 
 	liftWriteMutex.Lock()
@@ -158,7 +159,7 @@ func DeleteLiftLog(id string) error {
 
 // SetLiftDayCondition 은 그날 캘린더 페이지의 컨디션을 바꾼다 (페이지가 없으면 만든다).
 func SetLiftDayCondition(date, condition string) error {
-	if err := validLiftDate(date); err != nil {
+	if err := validDate(date); err != nil {
 		return err
 	}
 	liftWriteMutex.Lock()
@@ -192,7 +193,7 @@ func liftDayTitle(parts []string) string {
 func findLiftDay(date string) (*NotionPage, error) {
 	pages, err := notionQuery(config.NotionDayDS,
 		map[string]interface{}{"property": "날짜", "date": map[string]string{"equals": date}},
-		[]map[string]string{{"timestamp": "created_time", "direction": "ascending"}})
+		notionSortCreatedAsc)
 	if err != nil {
 		return nil, err
 	}
@@ -232,7 +233,7 @@ func refreshLiftDay(dayId string) error {
 	}
 	rows, err := notionQuery(config.NotionLogDS,
 		map[string]interface{}{"property": "운동일", "relation": map[string]string{"contains": dayId}},
-		[]map[string]string{{"timestamp": "created_time", "direction": "ascending"}})
+		notionSortCreatedAsc)
 	if err != nil {
 		return err
 	}

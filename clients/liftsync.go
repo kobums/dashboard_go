@@ -7,7 +7,6 @@ package clients
 // 노션 호출이 하나라도 실패하면 DB 는 건드리지 않는다.
 
 import (
-	"errors"
 	"fmt"
 	"strings"
 	"sync"
@@ -66,9 +65,9 @@ func SyncLift() (LiftSyncStatus, error) {
 
 	status := LiftSyncStatus{Configured: config.NotionToken != "", LastSyncAt: time.Now().Format("2006-01-02 15:04:05")}
 	if !status.Configured {
-		status.Error = "NOTION_TOKEN 미설정"
+		status.Error = errNotionDisabled.Error()
 		setLiftStatus(status)
-		return status, errors.New(status.Error)
+		return status, errNotionDisabled
 	}
 
 	days, exercises, err := fetchLift()
@@ -99,7 +98,7 @@ func fetchLift() ([]liftDayRow, []liftExerciseRow, error) {
 		return nil, nil, fmt.Errorf("운동 캘린더: %v", err)
 	}
 	// 생성 순으로 받아 le_id 순서 = 기록 순서가 되게 한다 (입력 화면의 그날 목록 순서)
-	logPages, err := notionQuery(config.NotionLogDS, nil, []map[string]string{{"timestamp": "created_time", "direction": "ascending"}})
+	logPages, err := notionQuery(config.NotionLogDS, nil, notionSortCreatedAsc)
 	if err != nil {
 		return nil, nil, fmt.Errorf("운동 일지: %v", err)
 	}
@@ -195,7 +194,7 @@ func liftExerciseFromPage(p NotionPage) (liftExerciseRow, bool) {
 func saveLift(days []liftDayRow, exercises []liftExerciseRow) error {
 	conn := models.NewConnection()
 	if conn == nil {
-		return fmt.Errorf("db connection failed")
+		return errNoDB
 	}
 	defer conn.Close()
 
