@@ -26,6 +26,14 @@ func mondayOf(t time.Time) time.Time {
 	return time.Date(t.Year(), t.Month(), t.Day()-offset, 0, 0, 0, 0, time.Local)
 }
 
+// splitList 는 콤마로 묶어 저장한 목록(ld_parts·GROUP_CONCAT)을 나눈다. 빈 문자열이면 빈 목록(JSON []).
+func splitList(s string) []string {
+	if s == "" {
+		return []string{}
+	}
+	return strings.Split(s, ",")
+}
+
 // sqlPlaceholders 는 IN (...) 에 넣을 "?, ?, ?" (n 개).
 func sqlPlaceholders(n int) string {
 	return strings.TrimSuffix(strings.Repeat("?, ", n), ", ")

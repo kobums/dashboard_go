@@ -546,12 +546,8 @@ func (c *LiftController) Calendar(month string) {
 		date := t.Format(time.DateOnly)
 		var lift interface{}
 		if d, ok := liftDays[date]; ok {
-			parts := []string{}
-			if d.Parts != "" {
-				parts = strings.Split(d.Parts, ",")
-			}
 			lift = map[string]interface{}{
-				"title": d.Title, "parts": parts, "condition": d.Condition, "summary": d.Summary,
+				"title": d.Title, "parts": splitList(d.Parts), "condition": d.Condition, "summary": d.Summary,
 				"cardio": d.Cardio, "notionUrl": notionUrl(d.NotionId),
 			}
 		} else if len(exByDate[date]) > 0 {
@@ -564,14 +560,10 @@ func (c *LiftController) Calendar(month string) {
 			exercises = []map[string]interface{}{}
 		}
 		a := apple[date]
-		types := []string{}
-		if a.types != "" {
-			types = strings.Split(a.types, ",")
-		}
 		days = append(days, map[string]interface{}{
 			"date": date, "lift": lift, "exercises": exercises,
 			"apple": map[string]interface{}{
-				"sessions": a.sessions, "minutes": a.seconds / 60, "calories": a.calories, "types": types,
+				"sessions": a.sessions, "minutes": a.seconds / 60, "calories": a.calories, "types": splitList(a.types),
 			},
 			"steps":  int(metrics[date]["steps"]),
 			"weight": round1(metrics[date]["weight"]),
@@ -678,11 +670,7 @@ func (c *LiftController) Form(date string) {
 		if rows.Next() {
 			var id, title, parts, condition string
 			if rows.Scan(&id, &title, &parts, &condition) == nil {
-				list := []string{}
-				if parts != "" {
-					list = strings.Split(parts, ",")
-				}
-				day = map[string]interface{}{"id": id, "title": title, "parts": list, "condition": condition}
+				day = map[string]interface{}{"id": id, "title": title, "parts": splitList(parts), "condition": condition}
 			}
 		}
 		rows.Close()
