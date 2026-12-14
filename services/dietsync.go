@@ -5,7 +5,6 @@ package services
 // 바뀌지 않은 페이지는 본문 캐시(dietDayCache)를 써서 노션 호출이 query 몇 번뿐이다.
 
 import (
-	"fmt"
 	"time"
 
 	"dashboard/clients"
@@ -20,21 +19,10 @@ func StartDietSync() {
 		log.Info().Str("service", "diet-sync").Msg("disabled (NOTION_TOKEN 미설정)")
 		return
 	}
-	log.Info().Str("service", "diet-sync").Msg("Start Service (every 10m)")
-	go func() {
-		for {
-			runDietSync()
-			time.Sleep(dietSyncInterval)
-		}
-	}()
+	startPeriodic("diet-sync", "every 10m", dietSyncInterval, runDietSync)
 }
 
 func runDietSync() {
-	defer func() {
-		if r := recover(); r != nil {
-			log.Error().Str("service", "diet-sync").Msg(fmt.Sprintf("panic: %v", r))
-		}
-	}()
 	if err := clients.SyncDiet(); err != nil {
 		log.Error().Str("service", "diet-sync").Msg(err.Error())
 	}

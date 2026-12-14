@@ -30,22 +30,10 @@ func StartSignupNotify() {
 		log.Info().Str("service", "signup-notify").Msg("disabled (NTFY_TOPIC / VAPID 키 미설정)")
 		return
 	}
-	log.Info().Str("service", "signup-notify").Msg("Start Service (every 5m, quiet 00-08)")
-	go func() {
-		for {
-			runSignupNotify(time.Now())
-			time.Sleep(signupNotifyInterval)
-		}
-	}()
+	startPeriodic("signup-notify", "every 5m, quiet 00-08", signupNotifyInterval, func() { runSignupNotify(time.Now()) })
 }
 
 func runSignupNotify(now time.Time) {
-	defer func() {
-		if r := recover(); r != nil {
-			log.Error().Str("service", "signup-notify").Msg(fmt.Sprintf("panic: %v", r))
-		}
-	}()
-
 	conn := models.NewConnection()
 	defer conn.Close()
 
