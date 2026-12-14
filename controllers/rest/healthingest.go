@@ -187,7 +187,7 @@ func (c *HealthIngestController) IngestShortcut(body []byte) {
 		return
 	}
 
-	date := time.Now().Format("2006-01-02")
+	date := time.Now().Format(time.DateOnly)
 	if d, ok := raw["date"].(string); ok && strings.TrimSpace(d) != "" {
 		if parsed, ok := parseShortcutDate(d); ok {
 			date = parsed
@@ -370,7 +370,7 @@ func parseShortcutDate(s string) (string, bool) {
 	if t.Year() != y || int(t.Month()) != mo || t.Day() != d {
 		return "", false // 2026-02-31 같은 잘못된 날짜
 	}
-	return t.Format("2006-01-02"), true
+	return t.Format(time.DateOnly), true
 }
 
 func (c *HealthIngestController) ingestWorkouts(conn *models.Connection, workouts []haeWorkout) int {

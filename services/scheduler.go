@@ -6,7 +6,6 @@ package services
 // 컨테이너 TZ=Asia/Seoul 전제(docker-compose 에 설정) — time.Local 기준으로 계산한다.
 
 import (
-	"fmt"
 	"time"
 
 	"dashboard/clients"
@@ -14,8 +13,6 @@ import (
 	"dashboard/global/config"
 	"dashboard/global/log"
 )
-
-const dashboardURL = "https://dashboard.gowoobro.com"
 
 var notifySchedule = []struct {
 	hour int
@@ -39,7 +36,7 @@ func runNotifyScheduler() {
 	for {
 		mode, next := nextNotifyRun(time.Now())
 		time.Sleep(time.Until(next))
-		sendScheduledNotify(mode)
+		runSafely("notify-scheduler", func() { sendScheduledNotify(mode) })
 	}
 }
 
@@ -61,13 +58,6 @@ func nextNotifyRun(now time.Time) (string, time.Time) {
 }
 
 func sendScheduledNotify(mode string) {
-	// DB 순단 등으로 죽어도 스케줄러 루프는 살아야 한다.
-	defer func() {
-		if r := recover(); r != nil {
-			log.Error().Str("service", "notify-scheduler").Msg(fmt.Sprintf("panic: %v", r))
-		}
-	}()
-
 	title, body, notify := rest.RunNotifyCheck(mode)
 	if !notify {
 		log.Info().Str("service", "notify-scheduler").Str("mode", mode).Msg("skip (알림 불필요)")
@@ -83,9 +73,9 @@ func sendScheduledNotify(mode string) {
 		priority = 4 // 저녁 경고는 high
 	}
 
-	if err := clients.SendNtfy(title, body, dashboardURL, priority); err != nil {
+	if err := clients.SendNtfy(title, body, clients.DashboardURL, priority); err != nil {
 		log.Error().Str("service", "notify-scheduler").Msg(err.Error())
 	}
-	clients.SendWebPush(title, body, dashboardURL)
+	clients.SendWebPush(title, body, clients.DashboardURL)
 	log.Info().Str("service", "notify-scheduler").Str("mode", mode).Str("title", title).Msg("sent")
 }

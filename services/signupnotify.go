@@ -30,22 +30,10 @@ func StartSignupNotify() {
 		log.Info().Str("service", "signup-notify").Msg("disabled (NTFY_TOPIC / VAPID 키 미설정)")
 		return
 	}
-	log.Info().Str("service", "signup-notify").Msg("Start Service (every 5m, quiet 00-08)")
-	go func() {
-		for {
-			runSignupNotify(time.Now())
-			time.Sleep(signupNotifyInterval)
-		}
-	}()
+	startPeriodic("signup-notify", "every 5m, quiet 00-08", signupNotifyInterval, func() { runSignupNotify(time.Now()) })
 }
 
 func runSignupNotify(now time.Time) {
-	defer func() {
-		if r := recover(); r != nil {
-			log.Error().Str("service", "signup-notify").Msg(fmt.Sprintf("panic: %v", r))
-		}
-	}()
-
 	conn := models.NewConnection()
 	defer conn.Close()
 
@@ -79,7 +67,7 @@ func signupNotifyMessage(found []rest.NewSignup) (string, string, string) {
 		total += f.Count
 		lines = append(lines, fmt.Sprintf("%s +%d (오늘 %d명)", f.Name, f.Count, f.Today))
 	}
-	click := dashboardURL + "/services"
+	click := clients.DashboardURL + "/services"
 	if len(found) == 1 {
 		click += "/" + found[0].Key
 	}
@@ -90,13 +78,12 @@ func loadSignupNotifyState(conn *models.Connection) (map[string]string, bool) {
 	if !conn.IsConnect() {
 		return nil, false
 	}
-	manager := models.NewFetchcacheManager(conn)
-	item := manager.GetWhere([]interface{}{models.Where{Column: "cachekey", Value: signupNotifyStateKey, Compare: "="}})
+	payload := clients.LoadStored(conn, signupNotifyStateKey)
 	state := map[string]string{}
-	if item == nil || item.Payload == "" {
+	if payload == "" {
 		return state, true // 첫 실행 — 전부 기준선만 잡힌다
 	}
-	if err := json.Unmarshal([]byte(item.Payload), &state); err != nil {
+	if err := json.Unmarshal([]byte(payload), &state); err != nil {
 		log.Error().Str("service", "signup-notify").Msg(err.Error())
 		return nil, false
 	}
@@ -108,14 +95,5 @@ func saveSignupNotifyState(conn *models.Connection, state map[string]string) {
 	if err != nil {
 		return
 	}
-	manager := models.NewFetchcacheManager(conn)
-	now := time.Now().Format("2006-01-02 15:04:05")
-	item := manager.GetWhere([]interface{}{models.Where{Column: "cachekey", Value: signupNotifyStateKey, Compare: "="}})
-	if item == nil {
-		manager.Insert(&models.Fetchcache{Cachekey: signupNotifyStateKey, Payload: string(buf), Fetchedat: now})
-	} else {
-		item.Payload = string(buf)
-		item.Fetchedat = now
-		manager.Update(item)
-	}
+	clients.SaveStored(conn, signupNotifyStateKey, buf)
 }

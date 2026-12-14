@@ -14,8 +14,6 @@ import (
 	"dashboard/models"
 )
 
-const cacheTimeFormat = "2006-01-02 15:04:05"
-
 var refreshing sync.Map // key → true (갱신 goroutine 중복 방지)
 
 type memEntry struct {
@@ -36,11 +34,8 @@ func GetCached(key string, ttl time.Duration, fetch func() ([]byte, error)) ([]b
 	conn := models.NewConnection()
 	defer conn.Close()
 
-	manager := models.NewFetchcacheManager(conn)
-	item := manager.GetWhere([]interface{}{models.Where{Column: "cachekey", Value: key, Compare: "="}})
-
-	if item != nil {
-		fetchedAt, err := time.ParseInLocation(cacheTimeFormat, item.Fetchedat, time.Local)
+	if item := fetchcacheItem(conn, key); item != nil {
+		fetchedAt, err := time.ParseInLocation(time.DateTime, item.Fetchedat, time.Local)
 		if err == nil && time.Since(fetchedAt) < ttl {
 			memCache.Store(key, memEntry{payload: []byte(item.Payload), fetchedAt: fetchedAt})
 			return []byte(item.Payload), nil
@@ -79,7 +74,7 @@ func GetFresh(key string, ttl time.Duration, fetch func() ([]byte, error)) ([]by
 
 	conn := models.NewConnection()
 	defer conn.Close()
-	item := models.NewFetchcacheManager(conn).GetWhere([]interface{}{models.Where{Column: "cachekey", Value: key, Compare: "="}})
+	item := fetchcacheItem(conn, key)
 	if item == nil {
 		return nil, err
 	}
@@ -105,16 +100,5 @@ func saveCache(key string, payload []byte) {
 
 	conn := models.NewConnection()
 	defer conn.Close()
-
-	manager := models.NewFetchcacheManager(conn)
-	now := time.Now().Format(cacheTimeFormat)
-
-	item := manager.GetWhere([]interface{}{models.Where{Column: "cachekey", Value: key, Compare: "="}})
-	if item == nil {
-		manager.Insert(&models.Fetchcache{Cachekey: key, Payload: string(payload), Fetchedat: now})
-	} else {
-		item.Payload = string(payload)
-		item.Fetchedat = now
-		manager.Update(item)
-	}
+	SaveStored(conn, key, payload)
 }

@@ -7,6 +7,7 @@ package clients
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -20,6 +21,12 @@ import (
 const notionVersion = "2025-09-03" // data source API (/v1/data_sources/{id}/query)
 
 var notionClient = &http.Client{Timeout: 20 * time.Second}
+
+// errNotionDisabled 는 NOTION_TOKEN 이 없어 노션 동기화·쓰기를 할 수 없을 때.
+var errNotionDisabled = errors.New("NOTION_TOKEN 미설정")
+
+// notionSortCreatedAsc 는 생성 순 정렬 — 같은 날 여러 행일 때 기록한 순서를 지킨다.
+var notionSortCreatedAsc = []map[string]string{{"timestamp": "created_time", "direction": "ascending"}}
 
 // NotionPage 는 query 결과의 페이지 1개. Properties 는 이름 → 원본 JSON.
 type NotionPage struct {

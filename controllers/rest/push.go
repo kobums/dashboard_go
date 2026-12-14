@@ -53,11 +53,11 @@ func (c *PushController) Unsubscribe() {
 func (c *PushController) Test() {
 	sent := []string{}
 	if config.VapidPrivateKey != "" && clients.CountPushSubscriptions() > 0 {
-		clients.SendWebPush("대시보드 알림 테스트", "웹푸시가 정상 동작합니다 ✓", "https://dashboard.gowoobro.com")
+		clients.SendWebPush("대시보드 알림 테스트", "웹푸시가 정상 동작합니다 ✓", clients.DashboardURL)
 		sent = append(sent, "webpush")
 	}
 	if config.NtfyTopic != "" {
-		if err := clients.SendNtfy("대시보드 알림 테스트", "ntfy 가 정상 동작합니다 ✓", "https://dashboard.gowoobro.com", 4); err != nil {
+		if err := clients.SendNtfy("대시보드 알림 테스트", "ntfy 가 정상 동작합니다 ✓", clients.DashboardURL, 4); err != nil {
 			c.Set("code", "error")
 			c.Set("message", err.Error())
 			return

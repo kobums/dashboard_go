@@ -4,7 +4,7 @@ package clients
 // snippet 은 책별 현재 쪽수(readPage)만 주고 변경 이력이 없어서, 날짜별 readPage 를 fetchcache_tb 에 쌓아두고
 // 기준일 마지막 상태와 그 이전 마지막 상태를 비교해 「그날 진행한 쪽수」를 구한다.
 // 완독은 snippet 이 상태 변경 시 endDate 를 찍어주므로 스냅샷 없이 판정한다.
-// 캐시가 아니라 영구 저장 용도라 GetCached 대신 매니저를 직접 쓴다 (push_subscriptions 와 같은 방식).
+// 캐시가 아니라 영구 저장 용도라 GetCached 대신 LoadStored/SaveStored 를 쓴다 (push_subscriptions 와 같은 방식).
 
 import (
 	"encoding/json"
@@ -46,12 +46,11 @@ var lastReadingSnap struct {
 
 func loadReadingSnapshots(conn *models.Connection) readingSnapshots {
 	snaps := readingSnapshots{}
-	manager := models.NewFetchcacheManager(conn)
-	item := manager.GetWhere([]interface{}{models.Where{Column: "cachekey", Value: readingSnapKey, Compare: "="}})
-	if item == nil || item.Payload == "" {
+	payload := LoadStored(conn, readingSnapKey)
+	if payload == "" {
 		return snaps
 	}
-	if err := json.Unmarshal([]byte(item.Payload), &snaps); err != nil {
+	if err := json.Unmarshal([]byte(payload), &snaps); err != nil {
 		log.Error().Str("reading", readingSnapKey).Msg(err.Error())
 		return readingSnapshots{}
 	}
@@ -64,16 +63,7 @@ func saveReadingSnapshots(conn *models.Connection, snaps readingSnapshots) {
 		log.Error().Str("reading", readingSnapKey).Msg(err.Error())
 		return
 	}
-	manager := models.NewFetchcacheManager(conn)
-	now := time.Now().Format(cacheTimeFormat)
-	item := manager.GetWhere([]interface{}{models.Where{Column: "cachekey", Value: readingSnapKey, Compare: "="}})
-	if item == nil {
-		manager.Insert(&models.Fetchcache{Cachekey: readingSnapKey, Payload: string(buf), Fetchedat: now})
-	} else {
-		item.Payload = string(buf)
-		item.Fetchedat = now
-		manager.Update(item)
-	}
+	SaveStored(conn, readingSnapKey, buf)
 }
 
 // snapshotReadingProgress 는 snippet 책 목록을 받아 오늘 스냅샷을 갱신하고 (책 목록, 전체 스냅샷)을 돌려준다.
@@ -98,9 +88,9 @@ func snapshotReadingProgress() ([]snippetUserBook, readingSnapshots, error) {
 	for _, b := range books {
 		today[strconv.FormatInt(b.Id, 10)] = b.ReadPage
 	}
-	snaps[time.Now().Format("2006-01-02")] = today
+	snaps[time.Now().Format(time.DateOnly)] = today
 
-	cutoff := time.Now().AddDate(0, 0, -readingSnapKeepDays).Format("2006-01-02")
+	cutoff := time.Now().AddDate(0, 0, -readingSnapKeepDays).Format(time.DateOnly)
 	for d := range snaps {
 		if d < cutoff {
 			delete(snaps, d)
@@ -119,7 +109,7 @@ func recentReadingSnapshot() ([]snippetUserBook, readingSnapshots, error) {
 	readingSnapMutex.Lock()
 	at, books, snaps := lastReadingSnap.at, lastReadingSnap.books, lastReadingSnap.snaps
 	readingSnapMutex.Unlock()
-	if snaps != nil && time.Since(at) < readingSnapFresh && at.Format("2006-01-02") == time.Now().Format("2006-01-02") {
+	if snaps != nil && time.Since(at) < readingSnapFresh && at.Format(time.DateOnly) == time.Now().Format(time.DateOnly) {
 		return books, snaps, nil
 	}
 	return snapshotReadingProgress()
@@ -142,7 +132,7 @@ func ReadingActivity(date string) (pages int, finished []string, err error) {
 		return 0, nil, err
 	}
 	pages = progressPages(snaps, date)
-	if t, perr := time.ParseInLocation("2006-01-02", date, time.Local); perr == nil {
+	if t, perr := time.ParseInLocation(time.DateOnly, date, time.Local); perr == nil {
 		if logs, lerr := fetchReadingLogMonth(t.Year(), int(t.Month())); lerr == nil {
 			pages = logs[date]
 		} else {

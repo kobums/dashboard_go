@@ -8,6 +8,7 @@ package rest
 import (
 	"fmt"
 	"math"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -98,8 +99,8 @@ func targetFor(t clients.DietTargets, dayType string) clients.Macros {
 // ── GET /api/diet/day ──────────────────────────────────────────────────────
 
 func (c *DietController) Day(date string) {
-	today := time.Now().Format("2006-01-02")
-	if _, err := time.Parse("2006-01-02", date); err != nil {
+	today := time.Now().Format(time.DateOnly)
+	if _, err := time.Parse(time.DateOnly, date); err != nil {
 		date = today
 	}
 	conn := c.NewConnection()
@@ -120,7 +121,7 @@ func (c *DietController) Day(date string) {
 		var sub clients.Macros
 		for _, it := range items {
 			m := it.meal
-			if !containsStr(clients.DietMeals, m) {
+			if !slices.Contains(clients.DietMeals, m) {
 				m = "간식" // 끼니 비운 노션 행은 간식으로 보여준다
 			}
 			if m == meal {
@@ -133,7 +134,7 @@ func (c *DietController) Day(date string) {
 	}
 
 	// 자주 먹은 조합 (최근 60일, 음식+양)
-	from := time.Now().AddDate(0, 0, -60).Format("2006-01-02")
+	from := time.Now().AddDate(0, 0, -60).Format(time.DateOnly)
 	recent, _ := loadDietItems(conn, "WHERE dt_date >= ?", from)
 	type freq struct {
 		it     dietItemView
@@ -197,9 +198,9 @@ func (c *DietController) Summary(days int) {
 		days = 28
 	}
 	now := time.Now()
-	today := now.Format("2006-01-02")
-	start := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.Local).AddDate(0, 0, -(days - 1))
-	from := start.Format("2006-01-02")
+	today := now.Format(time.DateOnly)
+	start := startOfDay(now).AddDate(0, 0, -(days - 1))
+	from := start.Format(time.DateOnly)
 
 	conn := c.NewConnection()
 	targets := clients.GetDietTargets(conn)
@@ -215,22 +216,8 @@ func (c *DietController) Summary(days int) {
 	}
 	training := trainingDates(conn, from, today)
 
-	metric := map[string]map[string]float64{}
-	if rows, err := conn.Query("SELECT hm_metricdate, hm_name, hm_qty FROM healthmetric_tb WHERE hm_name IN ('active_energy','weight') AND hm_metricdate BETWEEN ? AND ?", from, today); err == nil {
-		for rows.Next() {
-			var d, name string
-			var q float64
-			if rows.Scan(&d, &name, &q) == nil {
-				if metric[d[:10]] == nil {
-					metric[d[:10]] = map[string]float64{}
-				}
-				metric[d[:10]][name] = q
-			}
-		}
-		rows.Close()
-	}
+	metric := loadDailyMetrics(conn, from, today, "active_energy", "weight")
 
-	r1 := func(v float64) float64 { return math.Round(v*10) / 10 }
 	type dayAgg struct {
 		date, dayType string
 		logged        bool
@@ -241,12 +228,12 @@ func (c *DietController) Summary(days int) {
 	}
 	var aggs []dayAgg
 	dayList := []map[string]interface{}{}
-	for t := start; t.Format("2006-01-02") <= today; t = t.AddDate(0, 0, 1) {
-		d := t.Format("2006-01-02")
+	for t := start; t.Format(time.DateOnly) <= today; t = t.AddDate(0, 0, 1) {
+		d := t.Format(time.DateOnly)
 		dt, _ := dietDayType(d, today, training)
 		tot, logged := intake[d]
 		active := metric[d]["active_energy"]
-		weight := r1(metric[d]["weight"])
+		weight := round1(metric[d]["weight"])
 		var burn, balance interface{}
 		a := dayAgg{date: d, dayType: dt, logged: logged, totals: tot.Round(), target: targetFor(targets, dt), weight: weight}
 		if logged {
@@ -265,15 +252,15 @@ func (c *DietController) Summary(days int) {
 	weekly := []map[string]interface{}{}
 	var prevWeight interface{}
 	for i := 0; i < len(aggs); {
-		t, _ := time.ParseInLocation("2006-01-02", aggs[i].date, time.Local)
-		ws := mondayOf(t).Format("2006-01-02")
+		t, _ := time.ParseInLocation(time.DateOnly, aggs[i].date, time.Local)
+		ws := mondayOf(t).Format(time.DateOnly)
 		var sum clients.Macros
 		var balSum, wSum float64
 		logged, wCount, proteinHit := 0, 0, 0
 		j := i
 		for ; j < len(aggs); j++ {
-			tj, _ := time.ParseInLocation("2006-01-02", aggs[j].date, time.Local)
-			if mondayOf(tj).Format("2006-01-02") != ws {
+			tj, _ := time.ParseInLocation(time.DateOnly, aggs[j].date, time.Local)
+			if mondayOf(tj).Format(time.DateOnly) != ws {
 				break
 			}
 			a := aggs[j]
@@ -297,10 +284,10 @@ func (c *DietController) Summary(days int) {
 			avgBalance = math.Round(balSum / n)
 		}
 		if wCount > 0 {
-			w := r1(wSum / float64(wCount))
+			w := round1(wSum / float64(wCount))
 			avgWeight = w
 			if pw, ok := prevWeight.(float64); ok {
-				weightDelta = r1(w - pw)
+				weightDelta = round1(w - pw)
 			}
 			prevWeight = w
 		}

@@ -5,7 +5,6 @@ package services
 // 알림 판정(clients.ReadingActivity)이 이 이력으로 「세션 없이 진행률만 올린 날」을 찾는다.
 
 import (
-	"fmt"
 	"time"
 
 	"dashboard/clients"
@@ -20,21 +19,10 @@ func StartReadingSnapshot() {
 		log.Info().Str("service", "reading-snapshot").Msg("disabled (snippet 계정 미설정)")
 		return
 	}
-	log.Info().Str("service", "reading-snapshot").Msg("Start Service (every 20m)")
-	go func() {
-		for {
-			runReadingSnapshot()
-			time.Sleep(readingSnapInterval)
-		}
-	}()
+	startPeriodic("reading-snapshot", "every 20m", readingSnapInterval, runReadingSnapshot)
 }
 
 func runReadingSnapshot() {
-	defer func() {
-		if r := recover(); r != nil {
-			log.Error().Str("service", "reading-snapshot").Msg(fmt.Sprintf("panic: %v", r))
-		}
-	}()
 	if err := clients.SnapshotReadingProgress(); err != nil {
 		log.Error().Str("service", "reading-snapshot").Msg(err.Error())
 	}

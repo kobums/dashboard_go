@@ -106,7 +106,7 @@ func (c *NotifyController) runCheck(mode string) notifyResult {
 		}
 	}
 
-	base := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.Local)
+	base := startOfDay(now)
 	if mode == "morning" {
 		base = base.AddDate(0, 0, -1)
 	}
@@ -114,9 +114,9 @@ func (c *NotifyController) runCheck(mode string) notifyResult {
 	conn := c.NewConnection()
 
 	dates := make([]string, 0, 5)
-	dates = append(dates, base.Format("2006-01-02"))
+	dates = append(dates, base.Format(time.DateOnly))
 	for _, off := range compareOffsets {
-		dates = append(dates, base.AddDate(0, 0, off.days).Format("2006-01-02"))
+		dates = append(dates, base.AddDate(0, 0, off.days).Format(time.DateOnly))
 	}
 
 	steps := queryMetricByDates(conn, "steps", dates)
@@ -287,19 +287,6 @@ func buildSummary(mode string, alerts []notifyAlert, behindCount int, weekdayLab
 		return "어제는 판정할 데이터가 없었어요"
 	}
 	return "어제(" + weekdayLabel + ") 결과\n" + strings.Join(lines, "\n")
-}
-
-// subjectParticle 은 마지막 글자의 받침 유무로 이/가 를 고른다.
-func subjectParticle(word string) string {
-	runes := []rune(word)
-	if len(runes) == 0 {
-		return "가"
-	}
-	last := runes[len(runes)-1]
-	if last >= 0xAC00 && last <= 0xD7A3 && (last-0xAC00)%28 != 0 {
-		return "이"
-	}
-	return "가"
 }
 
 func formatNum(v float64) string {

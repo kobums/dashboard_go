@@ -15,8 +15,6 @@ type FitnessController struct {
 	controllers.Controller
 }
 
-var weekdayKo = []string{"일요일", "월요일", "화요일", "수요일", "목요일", "금요일", "토요일"}
-
 type monthlyFitness struct {
 	Month    int `json:"month"`
 	Sessions int `json:"sessions"`

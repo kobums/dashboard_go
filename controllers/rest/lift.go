@@ -13,7 +13,7 @@ package rest
 
 import (
 	"fmt"
-	"math"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -27,11 +27,6 @@ import (
 type LiftController struct {
 	controllers.Controller
 }
-
-// 4분할 기준 부위 — 주간 체크리스트와 부위별 집계 키
-var liftParts = []string{"가슴", "등", "어깨·팔", "하체"}
-
-const cardioPart = "유산소"
 
 type liftSession struct {
 	NotionId    string
@@ -69,8 +64,6 @@ func (s liftSessionStats) metric() float64 {
 	}
 	return s.E1rm
 }
-
-func round1(v float64) float64 { return math.Round(v*10) / 10 }
 
 func notionUrl(id string) string {
 	return "https://www.notion.so/" + strings.ReplaceAll(id, "-", "")
@@ -208,12 +201,6 @@ func sessionSummary(s liftSession, st liftSessionStats) map[string]interface{} {
 	}
 }
 
-// mondayOf 는 date 가 속한 주의 월요일.
-func mondayOf(t time.Time) time.Time {
-	offset := (int(t.Weekday()) + 6) % 7
-	return time.Date(t.Year(), t.Month(), t.Day()-offset, 0, 0, 0, 0, time.Local)
-}
-
 func (c *LiftController) Overview() {
 	conn := c.NewConnection()
 	sessions, err := loadLiftSessions(conn, "")
@@ -240,7 +227,7 @@ func (c *LiftController) Overview() {
 		list := byName[name]
 		part := list[len(list)-1].Part
 
-		if part == cardioPart {
+		if part == clients.LiftCardioPart {
 			minutes, distance := 0.0, 0.0
 			for _, s := range list {
 				minutes += s.Minutes
@@ -327,7 +314,7 @@ func (c *LiftController) Overview() {
 	weekStarts := make([]string, 12)
 	for i := range weeks {
 		weeks[i] = &weekAgg{days: map[string]bool{}, sets: map[string]float64{}, volume: map[string]float64{}}
-		weekStarts[i] = thisMonday.AddDate(0, 0, -7*(11-i)).Format("2006-01-02")
+		weekStarts[i] = thisMonday.AddDate(0, 0, -7*(11-i)).Format(time.DateOnly)
 	}
 	weekOf := func(date string) *weekAgg {
 		for i := 11; i >= 0; i-- {
@@ -346,7 +333,7 @@ func (c *LiftController) Overview() {
 			continue
 		}
 		w.days[s.Date] = true
-		if s.Part == cardioPart {
+		if s.Part == clients.LiftCardioPart {
 			w.cardioMinutes += s.Minutes
 			w.cardioCount++
 			continue
@@ -363,7 +350,7 @@ func (c *LiftController) Overview() {
 	for i, w := range weeks {
 		sets, volume := map[string]int{}, map[string]float64{}
 		splitDone := []string{}
-		for _, p := range liftParts {
+		for _, p := range clients.LiftStrengthParts {
 			sets[p] = int(w.sets[p])
 			volume[p] = round1(w.volume[p])
 			if w.sets[p] > 0 {
@@ -387,7 +374,7 @@ func (c *LiftController) Overview() {
 	}
 
 	bodyweight := []map[string]interface{}{}
-	from := time.Now().AddDate(0, 0, -180).Format("2006-01-02")
+	from := time.Now().AddDate(0, 0, -180).Format(time.DateOnly)
 	if rows, err := conn.Query("SELECT hm_metricdate, hm_qty FROM healthmetric_tb WHERE hm_name = 'weight' AND hm_metricdate >= ? ORDER BY hm_metricdate", from); err == nil {
 		for rows.Next() {
 			var d string
@@ -492,7 +479,7 @@ func (c *LiftController) Calendar(month string) {
 		start = time.Date(time.Now().Year(), time.Now().Month(), 1, 0, 0, 0, 0, time.Local)
 	}
 	end := start.AddDate(0, 1, -1)
-	from, to := start.Format("2006-01-02"), end.Format("2006-01-02")
+	from, to := start.Format(time.DateOnly), end.Format(time.DateOnly)
 
 	conn := c.NewConnection()
 
@@ -530,7 +517,7 @@ func (c *LiftController) Calendar(month string) {
 			"main": nonNilSets(s.Main), "volume": st.Volume, "e1rm": st.E1rm,
 			"minutes": s.Minutes, "speed": s.Speed, "incline": s.Incline, "distance": s.Distance, "memo": s.Memo,
 		})
-		if s.Part != "" && !containsStr(partsByDate[s.Date], s.Part) {
+		if s.Part != "" && !slices.Contains(partsByDate[s.Date], s.Part) {
 			partsByDate[s.Date] = append(partsByDate[s.Date], s.Part)
 		}
 	}
@@ -552,32 +539,15 @@ func (c *LiftController) Calendar(month string) {
 		rows.Close()
 	}
 
-	metrics := map[string]map[string]float64{} // date → name → qty
-	if rows, err := conn.Query("SELECT hm_metricdate, hm_name, hm_qty FROM healthmetric_tb WHERE hm_name IN ('steps','weight') AND hm_metricdate BETWEEN ? AND ?", from, to); err == nil {
-		for rows.Next() {
-			var d, name string
-			var q float64
-			if rows.Scan(&d, &name, &q) == nil {
-				if metrics[d[:10]] == nil {
-					metrics[d[:10]] = map[string]float64{}
-				}
-				metrics[d[:10]][name] = q
-			}
-		}
-		rows.Close()
-	}
+	metrics := loadDailyMetrics(conn, from, to, "steps", "weight") // date → name → qty
 
 	days := []map[string]interface{}{}
 	for t := start; !t.After(end); t = t.AddDate(0, 0, 1) {
-		date := t.Format("2006-01-02")
+		date := t.Format(time.DateOnly)
 		var lift interface{}
 		if d, ok := liftDays[date]; ok {
-			parts := []string{}
-			if d.Parts != "" {
-				parts = strings.Split(d.Parts, ",")
-			}
 			lift = map[string]interface{}{
-				"title": d.Title, "parts": parts, "condition": d.Condition, "summary": d.Summary,
+				"title": d.Title, "parts": splitList(d.Parts), "condition": d.Condition, "summary": d.Summary,
 				"cardio": d.Cardio, "notionUrl": notionUrl(d.NotionId),
 			}
 		} else if len(exByDate[date]) > 0 {
@@ -590,14 +560,10 @@ func (c *LiftController) Calendar(month string) {
 			exercises = []map[string]interface{}{}
 		}
 		a := apple[date]
-		types := []string{}
-		if a.types != "" {
-			types = strings.Split(a.types, ",")
-		}
 		days = append(days, map[string]interface{}{
 			"date": date, "lift": lift, "exercises": exercises,
 			"apple": map[string]interface{}{
-				"sessions": a.sessions, "minutes": a.seconds / 60, "calories": a.calories, "types": types,
+				"sessions": a.sessions, "minutes": a.seconds / 60, "calories": a.calories, "types": splitList(a.types),
 			},
 			"steps":  int(metrics[date]["steps"]),
 			"weight": round1(metrics[date]["weight"]),
@@ -606,15 +572,6 @@ func (c *LiftController) Calendar(month string) {
 
 	c.Set("month", start.Format("2006-01"))
 	c.Set("days", days)
-}
-
-func containsStr(list []string, s string) bool {
-	for _, v := range list {
-		if v == s {
-			return true
-		}
-	}
-	return false
 }
 
 // ── POST /api/lift/sync ────────────────────────────────────────────────────
@@ -632,9 +589,9 @@ func (c *LiftController) Sync() {
 
 // liftNextPart 는 4분할 순환에서 part 다음 부위.
 func liftNextPart(part string) string {
-	for i, p := range liftParts {
+	for i, p := range clients.LiftStrengthParts {
 		if p == part {
-			return liftParts[(i+1)%len(liftParts)]
+			return clients.LiftStrengthParts[(i+1)%len(clients.LiftStrengthParts)]
 		}
 	}
 	return ""
@@ -650,8 +607,8 @@ func liftSessionView(s liftSession) map[string]interface{} {
 
 // Form 은 입력 시트가 쓰는 그날 기록 + 종목 목록(지난 기록·목표) + 오늘 추천 부위.
 func (c *LiftController) Form(date string) {
-	if _, err := time.Parse("2006-01-02", date); err != nil {
-		date = time.Now().Format("2006-01-02")
+	if _, err := time.Parse(time.DateOnly, date); err != nil {
+		date = time.Now().Format(time.DateOnly)
 	}
 	conn := c.NewConnection()
 	sessions, err := loadLiftSessions(conn, "")
@@ -673,7 +630,7 @@ func (c *LiftController) Form(date string) {
 		}
 		lastByName[s.Name] = s
 		// 추천 부위: date 이전 마지막 웨이트 기록의 다음 부위
-		if s.Date < date && s.Part != cardioPart && len(s.Main) > 0 && s.Date >= lastLiftDate {
+		if s.Date < date && s.Part != clients.LiftCardioPart && len(s.Main) > 0 && s.Date >= lastLiftDate {
 			lastLiftDate = s.Date
 			suggested = liftNextPart(s.Part)
 		}
@@ -713,11 +670,7 @@ func (c *LiftController) Form(date string) {
 		if rows.Next() {
 			var id, title, parts, condition string
 			if rows.Scan(&id, &title, &parts, &condition) == nil {
-				list := []string{}
-				if parts != "" {
-					list = strings.Split(parts, ",")
-				}
-				day = map[string]interface{}{"id": id, "title": title, "parts": list, "condition": condition}
+				day = map[string]interface{}{"id": id, "title": title, "parts": splitList(parts), "condition": condition}
 			}
 		}
 		rows.Close()
@@ -728,7 +681,7 @@ func (c *LiftController) Form(date string) {
 	c.Set("day", day)
 	c.Set("entries", entries)
 	c.Set("catalog", catalog)
-	c.Set("parts", append(append([]string{}, liftParts...), cardioPart))
+	c.Set("parts", append(append([]string{}, clients.LiftStrengthParts...), clients.LiftCardioPart))
 	c.Set("conditions", []string{"좋음", "보통", "나쁨"})
 }
 
@@ -781,7 +734,7 @@ func (c *LiftController) Daily() {
 	}
 	addPart := func(d *liftDailyRow, part string) {
 		part = strings.TrimSpace(part)
-		if part != "" && !containsStr(d.Parts, part) {
+		if part != "" && !slices.Contains(d.Parts, part) {
 			d.Parts = append(d.Parts, part)
 		}
 	}

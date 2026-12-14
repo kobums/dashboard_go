@@ -22,16 +22,11 @@ func queryMetricByDates(conn *models.Connection, name string, dates []string) []
 	}
 	args := make([]interface{}, 0, len(dates)+1)
 	args = append(args, name)
-	placeholders := ""
-	for i, d := range dates {
-		if i > 0 {
-			placeholders += ", "
-		}
-		placeholders += "?"
+	for _, d := range dates {
 		args = append(args, d)
 	}
 	rows, err := conn.Query(
-		"SELECT hm_metricdate, hm_qty FROM healthmetric_tb WHERE hm_name = ? AND hm_metricdate IN ("+placeholders+")",
+		"SELECT hm_metricdate, hm_qty FROM healthmetric_tb WHERE hm_name = ? AND hm_metricdate IN ("+sqlPlaceholders(len(dates))+")",
 		args...)
 	if err != nil {
 		log.Error().Msg(err.Error())
@@ -61,16 +56,11 @@ func queryWorkoutMinutes(conn *models.Connection, dates []string) (minutes []flo
 	minutes = make([]float64, len(dates))
 	counts = make([]int, len(dates))
 	args := make([]interface{}, 0, len(dates))
-	placeholders := ""
-	for i, d := range dates {
-		if i > 0 {
-			placeholders += ", "
-		}
-		placeholders += "?"
+	for _, d := range dates {
 		args = append(args, d)
 	}
 	rows, err := conn.Query(
-		"SELECT w_workoutdate, COUNT(*), COALESCE(SUM(w_duration),0) FROM workout_tb WHERE w_workoutdate IN ("+placeholders+") GROUP BY w_workoutdate",
+		"SELECT w_workoutdate, COUNT(*), COALESCE(SUM(w_duration),0) FROM workout_tb WHERE w_workoutdate IN ("+sqlPlaceholders(len(dates))+") GROUP BY w_workoutdate",
 		args...)
 	if err != nil {
 		log.Error().Msg(err.Error())

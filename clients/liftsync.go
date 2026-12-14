@@ -7,7 +7,6 @@ package clients
 // 노션 호출이 하나라도 실패하면 DB 는 건드리지 않는다.
 
 import (
-	"errors"
 	"fmt"
 	"strings"
 	"sync"
@@ -64,11 +63,11 @@ func SyncLift() (LiftSyncStatus, error) {
 	liftSyncMutex.Lock()
 	defer liftSyncMutex.Unlock()
 
-	status := LiftSyncStatus{Configured: config.NotionToken != "", LastSyncAt: time.Now().Format("2006-01-02 15:04:05")}
+	status := LiftSyncStatus{Configured: config.NotionToken != "", LastSyncAt: time.Now().Format(time.DateTime)}
 	if !status.Configured {
-		status.Error = "NOTION_TOKEN 미설정"
+		status.Error = errNotionDisabled.Error()
 		setLiftStatus(status)
-		return status, errors.New(status.Error)
+		return status, errNotionDisabled
 	}
 
 	days, exercises, err := fetchLift()
@@ -99,7 +98,7 @@ func fetchLift() ([]liftDayRow, []liftExerciseRow, error) {
 		return nil, nil, fmt.Errorf("운동 캘린더: %v", err)
 	}
 	// 생성 순으로 받아 le_id 순서 = 기록 순서가 되게 한다 (입력 화면의 그날 목록 순서)
-	logPages, err := notionQuery(config.NotionLogDS, nil, []map[string]string{{"timestamp": "created_time", "direction": "ascending"}})
+	logPages, err := notionQuery(config.NotionLogDS, nil, notionSortCreatedAsc)
 	if err != nil {
 		return nil, nil, fmt.Errorf("운동 일지: %v", err)
 	}
@@ -166,7 +165,7 @@ func liftExerciseFromPage(p NotionPage) (liftExerciseRow, bool) {
 	}
 
 	// 유산소(풋살·주짓수 등)는 세트 칸에 "스파링 4분 × 5" 처럼 자유롭게 적는다 — 세트로 풀지 않고 원문만 보존
-	if e.part == liftCardioPart {
+	if e.part == LiftCardioPart {
 		return e, true
 	}
 
@@ -183,7 +182,7 @@ func liftExerciseFromPage(p NotionPage) (liftExerciseRow, bool) {
 		errs = append(errs, "목표 "+err.Error())
 	}
 	// 근력 종목인데 본세트가 비면 0세트로 조용히 집계된다 — 옛 형식(메모·무게/세트/횟수 칸)으로 적은 행을 드러낸다
-	if e.part != liftCardioPart && e.mainset == "" {
+	if e.part != LiftCardioPart && e.mainset == "" {
 		errs = append(errs, "본세트 비어 있음 (세트를 메모나 무게/세트/횟수 칸에만 적었는지 확인)")
 	}
 	e.parseError = truncateRunes(strings.Join(errs, " · "), 290)
@@ -195,7 +194,7 @@ func liftExerciseFromPage(p NotionPage) (liftExerciseRow, bool) {
 func saveLift(days []liftDayRow, exercises []liftExerciseRow) error {
 	conn := models.NewConnection()
 	if conn == nil {
-		return fmt.Errorf("db connection failed")
+		return errNoDB
 	}
 	defer conn.Close()
 

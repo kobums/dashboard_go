@@ -87,10 +87,10 @@ type eventRow struct {
 	at    time.Time
 }
 
-func weekKey(t time.Time) string { return mondayOf(t).Format("2006-01-02") }
+func weekKey(t time.Time) string { return mondayOf(t).Format(time.DateOnly) }
 
 func parseKST(s string) (time.Time, bool) {
-	t, err := time.ParseInLocation(dtFmt, s, time.Local)
+	t, err := time.ParseInLocation(time.DateTime, s, time.Local)
 	return t, err == nil
 }
 
@@ -99,23 +99,23 @@ func fetchServiceDetail(s *signupService, days int) ([]byte, error) {
 	defer conn.Close()
 
 	now := time.Now()
-	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
+	today := startOfDay(now)
 	week := mondayOf(now)
 	firstWeek := week.AddDate(0, 0, -7*(detailWeeks-1))
 	firstDay := today.AddDate(0, 0, -(days - 1))
 
 	out := serviceDetail{
-		Key: s.Key, Name: s.Name, Days: days, AsOf: now.Format(dtFmt), WeekStart: week.Format("2006-01-02"),
+		Key: s.Key, Name: s.Name, Days: days, AsOf: now.Format(time.DateTime), WeekStart: week.Format(time.DateOnly),
 		Daily: make([]detailDay, days), Weekly: make([]detailWeek, detailWeeks),
 	}
 	dayIdx := map[string]int{}
 	for i := range out.Daily {
-		out.Daily[i].Date = firstDay.AddDate(0, 0, i).Format("2006-01-02")
+		out.Daily[i].Date = firstDay.AddDate(0, 0, i).Format(time.DateOnly)
 		dayIdx[out.Daily[i].Date] = i
 	}
 	weekIdx := map[string]int{}
 	for i := range out.Weekly {
-		out.Weekly[i].Start = firstWeek.AddDate(0, 0, 7*i).Format("2006-01-02")
+		out.Weekly[i].Start = firstWeek.AddDate(0, 0, 7*i).Format(time.DateOnly)
 		weekIdx[out.Weekly[i].Start] = i
 	}
 
@@ -162,14 +162,14 @@ func fetchServiceDetail(s *signupService, days int) ([]byte, error) {
 		}
 		if !u.created.Before(firstDay) {
 			out.SignupsWin++
-			out.Daily[dayIdx[u.created.Format("2006-01-02")]].Signups++
+			out.Daily[dayIdx[u.created.Format(time.DateOnly)]].Signups++
 		}
 		if i, ok := weekIdx[weekKey(u.created)]; ok {
 			out.Weekly[i].Signups++
 		}
 	}
 	if !last.IsZero() {
-		out.LastSignup = last.Format(dtFmt)
+		out.LastSignup = last.Format(time.DateTime)
 	}
 	latest := last
 
@@ -207,7 +207,7 @@ func detailActivityOf(conn *models.Connection, s *signupService, now, today, wee
 
 	var maxT *string
 	if err := conn.Conn.QueryRow("SELECT DATE_FORMAT(MAX(t), '%Y-%m-%d %H:%i:%s') FROM "+activityUnion(s.Activity)+
-		" WHERE u IS NOT NULL AND u > 0 AND t <= ?", now.Format(dtFmt)).Scan(&maxT); err != nil {
+		" WHERE u IS NOT NULL AND u > 0 AND t <= ?", now.Format(time.DateTime)).Scan(&maxT); err != nil {
 		return nil, lastActive, err
 	}
 	if maxT != nil {
@@ -220,7 +220,7 @@ func detailActivityOf(conn *models.Connection, s *signupService, now, today, wee
 	var events []eventRow
 	for _, src := range s.Activity {
 		rows, err := conn.Query("SELECT u, DATE_FORMAT(t, '%Y-%m-%d %H:%i:%s') FROM "+activityUnion([]activitySource{src})+
-			" WHERE u IS NOT NULL AND u > 0 AND t >= ? AND t <= ?", from.Format(dtFmt), now.Format(dtFmt))
+			" WHERE u IS NOT NULL AND u > 0 AND t >= ? AND t <= ?", from.Format(time.DateTime), now.Format(time.DateTime))
 		if err != nil {
 			return nil, lastActive, err
 		}
@@ -254,7 +254,7 @@ func detailActivityOf(conn *models.Connection, s *signupService, now, today, wee
 	}
 
 	for _, e := range events {
-		d, w := e.at.Format("2006-01-02"), weekKey(e.at)
+		d, w := e.at.Format(time.DateOnly), weekKey(e.at)
 		if weekUsers[w] == nil {
 			weekUsers[w] = set{}
 		}
@@ -314,7 +314,7 @@ func detailActivityOf(conn *models.Connection, s *signupService, now, today, wee
 	}
 	for c := 0; c < cohortCount; c++ {
 		start := week.AddDate(0, 0, -7*(cohortCount-1-c))
-		key := start.Format("2006-01-02")
+		key := start.Format(time.DateOnly)
 		co := detailCohort{Start: key, Size: len(members[key]), Active: make([]*int, cohortHorizon)}
 		for k := 1; k <= cohortHorizon; k++ {
 			wk := start.AddDate(0, 0, 7*k)
@@ -322,7 +322,7 @@ func detailActivityOf(conn *models.Connection, s *signupService, now, today, wee
 				continue
 			}
 			n := 0
-			active := weekUsers[wk.Format("2006-01-02")]
+			active := weekUsers[wk.Format(time.DateOnly)]
 			for _, id := range members[key] {
 				if active[id] {
 					n++

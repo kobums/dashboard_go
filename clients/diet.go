@@ -9,9 +9,9 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 	"sync"
-	"time"
 
 	"dashboard/global/config"
 	"dashboard/global/log"
@@ -32,9 +32,11 @@ func (m Macros) Add(o Macros) Macros {
 }
 
 func (m Macros) Round() Macros {
-	r := func(v float64) float64 { return math.Round(v*10) / 10 }
-	return Macros{r(m.Kcal), r(m.Protein), r(m.Carbs), r(m.Fat)}
+	return Macros{round1(m.Kcal), round1(m.Protein), round1(m.Carbs), round1(m.Fat)}
 }
+
+// round1 은 소수 첫째 자리 반올림 (영양소 합계·노션 표 숫자 표기).
+func round1(v float64) float64 { return math.Round(v*10) / 10 }
 
 // ── 동기화 ────────────────────────────────────────────────────────────────
 
@@ -51,7 +53,7 @@ func SyncDiet() error {
 	dietSyncMutex.Lock()
 	defer dietSyncMutex.Unlock()
 	if config.NotionToken == "" {
-		return errors.New("NOTION_TOKEN 미설정")
+		return errNotionDisabled
 	}
 
 	rows, err := fetchDietDayRows()
@@ -61,7 +63,7 @@ func SyncDiet() error {
 
 	conn := models.NewConnection()
 	if conn == nil {
-		return errors.New("db connection failed")
+		return errNoDB
 	}
 	defer conn.Close()
 	tx, err := conn.Conn.Begin()
@@ -107,10 +109,10 @@ type DietLogInput struct {
 }
 
 func (in DietLogInput) validate() error {
-	if err := validLiftDate(in.Date); err != nil {
+	if err := validDate(in.Date); err != nil {
 		return err
 	}
-	if !containsString(DietMeals, in.Meal) {
+	if !slices.Contains(DietMeals, in.Meal) {
 		return fmt.Errorf("끼니는 %s 중 하나", strings.Join(DietMeals, "/"))
 	}
 	if strings.TrimSpace(in.Food) == "" {
@@ -130,7 +132,7 @@ func SaveDietLog(in DietLogInput) (string, error) {
 		return "", err
 	}
 	if config.NotionToken == "" {
-		return "", errors.New("NOTION_TOKEN 미설정")
+		return "", errNotionDisabled
 	}
 	dietWriteMutex.Lock()
 	defer dietWriteMutex.Unlock()
@@ -172,15 +174,15 @@ func DeleteDietLog(id string) error {
 
 // CopyDiet 는 from 날짜의 기록(meal 이 있으면 그 끼니만)을 to 날짜로 복사한다. 복사한 개수를 반환.
 func CopyDiet(from, to, meal string) (int, error) {
-	if err := validLiftDate(from); err != nil {
+	if err := validDate(from); err != nil {
 		return 0, err
 	}
-	if err := validLiftDate(to); err != nil {
+	if err := validDate(to); err != nil {
 		return 0, err
 	}
 	conn := models.NewConnection()
 	if conn == nil {
-		return 0, errors.New("db connection failed")
+		return 0, errNoDB
 	}
 	q := "SELECT dt_meal, dt_food, dt_grams, dt_kcal, dt_protein, dt_carbs, dt_fat, dt_foodcode, dt_memo FROM diet_tb WHERE dt_date = ? AND dt_food <> ?"
 	args := []interface{}{from, dietDayAdjustFood}
@@ -209,7 +211,7 @@ func CopyDiet(from, to, meal string) (int, error) {
 	dietWriteMutex.Lock()
 	defer dietWriteMutex.Unlock()
 	for i := range items {
-		if !containsString(DietMeals, items[i].Meal) {
+		if !slices.Contains(DietMeals, items[i].Meal) {
 			items[i].Meal = "간식"
 		}
 	}
@@ -238,12 +240,12 @@ var defaultDietTargets = DietTargets{
 }
 
 func GetDietTargets(conn *models.Connection) DietTargets {
-	item := models.NewFetchcacheManager(conn).GetWhere([]interface{}{models.Where{Column: "cachekey", Value: dietTargetsKey, Compare: "="}})
-	if item == nil || item.Payload == "" {
+	payload := LoadStored(conn, dietTargetsKey)
+	if payload == "" {
 		return defaultDietTargets
 	}
 	t := defaultDietTargets
-	if err := json.Unmarshal([]byte(item.Payload), &t); err != nil {
+	if err := json.Unmarshal([]byte(payload), &t); err != nil {
 		return defaultDietTargets
 	}
 	return t
@@ -261,16 +263,8 @@ func SaveDietTargets(t DietTargets) error {
 	buf, _ := json.Marshal(t)
 	conn := models.NewConnection()
 	if conn == nil {
-		return errors.New("db connection failed")
+		return errNoDB
 	}
 	defer conn.Close()
-	manager := models.NewFetchcacheManager(conn)
-	now := time.Now().Format("2006-01-02 15:04:05")
-	item := manager.GetWhere([]interface{}{models.Where{Column: "cachekey", Value: dietTargetsKey, Compare: "="}})
-	if item == nil {
-		return manager.Insert(&models.Fetchcache{Cachekey: dietTargetsKey, Payload: string(buf), Fetchedat: now})
-	}
-	item.Payload = string(buf)
-	item.Fetchedat = now
-	return manager.Update(item)
+	return SaveStored(conn, dietTargetsKey, buf)
 }
