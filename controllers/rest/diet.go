@@ -8,6 +8,7 @@ package rest
 import (
 	"fmt"
 	"math"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -120,7 +121,7 @@ func (c *DietController) Day(date string) {
 		var sub clients.Macros
 		for _, it := range items {
 			m := it.meal
-			if !containsStr(clients.DietMeals, m) {
+			if !slices.Contains(clients.DietMeals, m) {
 				m = "간식" // 끼니 비운 노션 행은 간식으로 보여준다
 			}
 			if m == meal {

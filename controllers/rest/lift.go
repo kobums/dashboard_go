@@ -14,6 +14,7 @@ package rest
 import (
 	"fmt"
 	"math"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -27,11 +28,6 @@ import (
 type LiftController struct {
 	controllers.Controller
 }
-
-// 4분할 기준 부위 — 주간 체크리스트와 부위별 집계 키
-var liftParts = []string{"가슴", "등", "어깨·팔", "하체"}
-
-const cardioPart = "유산소"
 
 type liftSession struct {
 	NotionId    string
@@ -240,7 +236,7 @@ func (c *LiftController) Overview() {
 		list := byName[name]
 		part := list[len(list)-1].Part
 
-		if part == cardioPart {
+		if part == clients.LiftCardioPart {
 			minutes, distance := 0.0, 0.0
 			for _, s := range list {
 				minutes += s.Minutes
@@ -346,7 +342,7 @@ func (c *LiftController) Overview() {
 			continue
 		}
 		w.days[s.Date] = true
-		if s.Part == cardioPart {
+		if s.Part == clients.LiftCardioPart {
 			w.cardioMinutes += s.Minutes
 			w.cardioCount++
 			continue
@@ -363,7 +359,7 @@ func (c *LiftController) Overview() {
 	for i, w := range weeks {
 		sets, volume := map[string]int{}, map[string]float64{}
 		splitDone := []string{}
-		for _, p := range liftParts {
+		for _, p := range clients.LiftStrengthParts {
 			sets[p] = int(w.sets[p])
 			volume[p] = round1(w.volume[p])
 			if w.sets[p] > 0 {
@@ -530,7 +526,7 @@ func (c *LiftController) Calendar(month string) {
 			"main": nonNilSets(s.Main), "volume": st.Volume, "e1rm": st.E1rm,
 			"minutes": s.Minutes, "speed": s.Speed, "incline": s.Incline, "distance": s.Distance, "memo": s.Memo,
 		})
-		if s.Part != "" && !containsStr(partsByDate[s.Date], s.Part) {
+		if s.Part != "" && !slices.Contains(partsByDate[s.Date], s.Part) {
 			partsByDate[s.Date] = append(partsByDate[s.Date], s.Part)
 		}
 	}
@@ -608,15 +604,6 @@ func (c *LiftController) Calendar(month string) {
 	c.Set("days", days)
 }
 
-func containsStr(list []string, s string) bool {
-	for _, v := range list {
-		if v == s {
-			return true
-		}
-	}
-	return false
-}
-
 // ── POST /api/lift/sync ────────────────────────────────────────────────────
 
 func (c *LiftController) Sync() {
@@ -632,9 +619,9 @@ func (c *LiftController) Sync() {
 
 // liftNextPart 는 4분할 순환에서 part 다음 부위.
 func liftNextPart(part string) string {
-	for i, p := range liftParts {
+	for i, p := range clients.LiftStrengthParts {
 		if p == part {
-			return liftParts[(i+1)%len(liftParts)]
+			return clients.LiftStrengthParts[(i+1)%len(clients.LiftStrengthParts)]
 		}
 	}
 	return ""
@@ -673,7 +660,7 @@ func (c *LiftController) Form(date string) {
 		}
 		lastByName[s.Name] = s
 		// 추천 부위: date 이전 마지막 웨이트 기록의 다음 부위
-		if s.Date < date && s.Part != cardioPart && len(s.Main) > 0 && s.Date >= lastLiftDate {
+		if s.Date < date && s.Part != clients.LiftCardioPart && len(s.Main) > 0 && s.Date >= lastLiftDate {
 			lastLiftDate = s.Date
 			suggested = liftNextPart(s.Part)
 		}
@@ -728,7 +715,7 @@ func (c *LiftController) Form(date string) {
 	c.Set("day", day)
 	c.Set("entries", entries)
 	c.Set("catalog", catalog)
-	c.Set("parts", append(append([]string{}, liftParts...), cardioPart))
+	c.Set("parts", append(append([]string{}, clients.LiftStrengthParts...), clients.LiftCardioPart))
 	c.Set("conditions", []string{"좋음", "보통", "나쁨"})
 }
 
@@ -781,7 +768,7 @@ func (c *LiftController) Daily() {
 	}
 	addPart := func(d *liftDailyRow, part string) {
 		part = strings.TrimSpace(part)
-		if part != "" && !containsStr(d.Parts, part) {
+		if part != "" && !slices.Contains(d.Parts, part) {
 			d.Parts = append(d.Parts, part)
 		}
 	}

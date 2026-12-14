@@ -9,6 +9,7 @@ package clients
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -18,9 +19,11 @@ import (
 
 var liftWriteMutex sync.Mutex
 
-var liftStrengthParts = []string{"가슴", "등", "어깨·팔", "하체"}
+// LiftStrengthParts 는 4분할 근력 부위 — 순환 순서이자 주간 체크리스트·부위별 집계 키 (조회 API 와 공용).
+var LiftStrengthParts = []string{"가슴", "등", "어깨·팔", "하체"}
 
-const liftCardioPart = "유산소"
+// LiftCardioPart 는 유산소 부위 — 세트를 파싱하지 않고 시간·속도·거리로 기록한다.
+const LiftCardioPart = "유산소"
 
 type LiftLogInput struct {
 	Id        string  `json:"id"`
@@ -176,12 +179,12 @@ func SetLiftDayCondition(date, condition string) error {
 func liftDayTitle(parts []string) string {
 	var strength []string
 	for _, p := range parts {
-		if p != liftCardioPart {
+		if p != LiftCardioPart {
 			strength = append(strength, p)
 		}
 	}
 	if len(strength) == 0 && len(parts) > 0 {
-		return liftCardioPart
+		return LiftCardioPart
 	}
 	return strings.Join(strength, " + ")
 }
@@ -244,10 +247,10 @@ func refreshLiftDay(dayId string) error {
 			name = r.Text("운동")
 		}
 		part := r.Select("부위")
-		if part != "" && !containsString(parts, part) {
+		if part != "" && !slices.Contains(parts, part) {
 			parts = append(parts, part)
 		}
-		if part == liftCardioPart {
+		if part == LiftCardioPart {
 			cardio = append(cardio, cardioText(name, r))
 		} else if main := r.Text("본세트"); main != "" {
 			summary = append(summary, name+" "+main)
@@ -255,13 +258,13 @@ func refreshLiftDay(dayId string) error {
 	}
 	// 4분할 순서로 정렬, 유산소는 끝
 	ordered := []string{}
-	for _, p := range append(append([]string{}, liftStrengthParts...), liftCardioPart) {
-		if containsString(parts, p) {
+	for _, p := range append(append([]string{}, LiftStrengthParts...), LiftCardioPart) {
+		if slices.Contains(parts, p) {
 			ordered = append(ordered, p)
 		}
 	}
 	for _, p := range parts {
-		if !containsString(ordered, p) {
+		if !slices.Contains(ordered, p) {
 			ordered = append(ordered, p)
 		}
 	}
@@ -293,15 +296,6 @@ func cardioText(name string, r NotionPage) string {
 		parts = append(parts, fmt.Sprintf("%gkm", v))
 	}
 	return strings.Join(parts, " · ")
-}
-
-func containsString(list []string, s string) bool {
-	for _, v := range list {
-		if v == s {
-			return true
-		}
-	}
-	return false
 }
 
 // ── 입력 화면용 종목 목록 (노션 종목 select 옵션, 10분 캐시) ─────────────────

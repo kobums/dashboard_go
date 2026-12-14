@@ -166,7 +166,7 @@ func liftExerciseFromPage(p NotionPage) (liftExerciseRow, bool) {
 	}
 
 	// 유산소(풋살·주짓수 등)는 세트 칸에 "스파링 4분 × 5" 처럼 자유롭게 적는다 — 세트로 풀지 않고 원문만 보존
-	if e.part == liftCardioPart {
+	if e.part == LiftCardioPart {
 		return e, true
 	}
 
@@ -183,7 +183,7 @@ func liftExerciseFromPage(p NotionPage) (liftExerciseRow, bool) {
 		errs = append(errs, "목표 "+err.Error())
 	}
 	// 근력 종목인데 본세트가 비면 0세트로 조용히 집계된다 — 옛 형식(메모·무게/세트/횟수 칸)으로 적은 행을 드러낸다
-	if e.part != liftCardioPart && e.mainset == "" {
+	if e.part != LiftCardioPart && e.mainset == "" {
 		errs = append(errs, "본세트 비어 있음 (세트를 메모나 무게/세트/횟수 칸에만 적었는지 확인)")
 	}
 	e.parseError = truncateRunes(strings.Join(errs, " · "), 290)

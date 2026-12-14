@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"math"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -86,7 +87,7 @@ func dietDayMeal(tag string) string {
 	if a, ok := dietDayMealAlias[tag]; ok {
 		return a
 	}
-	if containsString(DietMeals, tag) {
+	if slices.Contains(DietMeals, tag) {
 		return tag
 	}
 	return "간식"

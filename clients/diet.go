@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 	"sync"
 
@@ -109,7 +110,7 @@ func (in DietLogInput) validate() error {
 	if err := validLiftDate(in.Date); err != nil {
 		return err
 	}
-	if !containsString(DietMeals, in.Meal) {
+	if !slices.Contains(DietMeals, in.Meal) {
 		return fmt.Errorf("끼니는 %s 중 하나", strings.Join(DietMeals, "/"))
 	}
 	if strings.TrimSpace(in.Food) == "" {
@@ -208,7 +209,7 @@ func CopyDiet(from, to, meal string) (int, error) {
 	dietWriteMutex.Lock()
 	defer dietWriteMutex.Unlock()
 	for i := range items {
-		if !containsString(DietMeals, items[i].Meal) {
+		if !slices.Contains(DietMeals, items[i].Meal) {
 			items[i].Meal = "간식"
 		}
 	}
