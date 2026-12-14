@@ -314,7 +314,7 @@ func (c *LiftController) Overview() {
 	weekStarts := make([]string, 12)
 	for i := range weeks {
 		weeks[i] = &weekAgg{days: map[string]bool{}, sets: map[string]float64{}, volume: map[string]float64{}}
-		weekStarts[i] = thisMonday.AddDate(0, 0, -7*(11-i)).Format("2006-01-02")
+		weekStarts[i] = thisMonday.AddDate(0, 0, -7*(11-i)).Format(time.DateOnly)
 	}
 	weekOf := func(date string) *weekAgg {
 		for i := 11; i >= 0; i-- {
@@ -374,7 +374,7 @@ func (c *LiftController) Overview() {
 	}
 
 	bodyweight := []map[string]interface{}{}
-	from := time.Now().AddDate(0, 0, -180).Format("2006-01-02")
+	from := time.Now().AddDate(0, 0, -180).Format(time.DateOnly)
 	if rows, err := conn.Query("SELECT hm_metricdate, hm_qty FROM healthmetric_tb WHERE hm_name = 'weight' AND hm_metricdate >= ? ORDER BY hm_metricdate", from); err == nil {
 		for rows.Next() {
 			var d string
@@ -479,7 +479,7 @@ func (c *LiftController) Calendar(month string) {
 		start = time.Date(time.Now().Year(), time.Now().Month(), 1, 0, 0, 0, 0, time.Local)
 	}
 	end := start.AddDate(0, 1, -1)
-	from, to := start.Format("2006-01-02"), end.Format("2006-01-02")
+	from, to := start.Format(time.DateOnly), end.Format(time.DateOnly)
 
 	conn := c.NewConnection()
 
@@ -543,7 +543,7 @@ func (c *LiftController) Calendar(month string) {
 
 	days := []map[string]interface{}{}
 	for t := start; !t.After(end); t = t.AddDate(0, 0, 1) {
-		date := t.Format("2006-01-02")
+		date := t.Format(time.DateOnly)
 		var lift interface{}
 		if d, ok := liftDays[date]; ok {
 			parts := []string{}
@@ -615,8 +615,8 @@ func liftSessionView(s liftSession) map[string]interface{} {
 
 // Form 은 입력 시트가 쓰는 그날 기록 + 종목 목록(지난 기록·목표) + 오늘 추천 부위.
 func (c *LiftController) Form(date string) {
-	if _, err := time.Parse("2006-01-02", date); err != nil {
-		date = time.Now().Format("2006-01-02")
+	if _, err := time.Parse(time.DateOnly, date); err != nil {
+		date = time.Now().Format(time.DateOnly)
 	}
 	conn := c.NewConnection()
 	sessions, err := loadLiftSessions(conn, "")

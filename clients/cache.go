@@ -14,8 +14,6 @@ import (
 	"dashboard/models"
 )
 
-const cacheTimeFormat = "2006-01-02 15:04:05"
-
 var refreshing sync.Map // key → true (갱신 goroutine 중복 방지)
 
 type memEntry struct {
@@ -37,7 +35,7 @@ func GetCached(key string, ttl time.Duration, fetch func() ([]byte, error)) ([]b
 	defer conn.Close()
 
 	if item := fetchcacheItem(conn, key); item != nil {
-		fetchedAt, err := time.ParseInLocation(cacheTimeFormat, item.Fetchedat, time.Local)
+		fetchedAt, err := time.ParseInLocation(time.DateTime, item.Fetchedat, time.Local)
 		if err == nil && time.Since(fetchedAt) < ttl {
 			memCache.Store(key, memEntry{payload: []byte(item.Payload), fetchedAt: fetchedAt})
 			return []byte(item.Payload), nil

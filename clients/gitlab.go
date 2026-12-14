@@ -122,7 +122,7 @@ func fetchGitlabEvents(after time.Time, maxPages int, timeout time.Duration) ([]
 	}
 
 	var all []gitlabEvent
-	afterStr := after.Format("2006-01-02")
+	afterStr := after.Format(time.DateOnly)
 	deadline := time.Now().Add(timeout) // 전체 페이지네이션 상한
 	for page := 1; page <= maxPages; page++ {
 		if time.Now().After(deadline) {

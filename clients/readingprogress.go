@@ -88,9 +88,9 @@ func snapshotReadingProgress() ([]snippetUserBook, readingSnapshots, error) {
 	for _, b := range books {
 		today[strconv.FormatInt(b.Id, 10)] = b.ReadPage
 	}
-	snaps[time.Now().Format("2006-01-02")] = today
+	snaps[time.Now().Format(time.DateOnly)] = today
 
-	cutoff := time.Now().AddDate(0, 0, -readingSnapKeepDays).Format("2006-01-02")
+	cutoff := time.Now().AddDate(0, 0, -readingSnapKeepDays).Format(time.DateOnly)
 	for d := range snaps {
 		if d < cutoff {
 			delete(snaps, d)
@@ -109,7 +109,7 @@ func recentReadingSnapshot() ([]snippetUserBook, readingSnapshots, error) {
 	readingSnapMutex.Lock()
 	at, books, snaps := lastReadingSnap.at, lastReadingSnap.books, lastReadingSnap.snaps
 	readingSnapMutex.Unlock()
-	if snaps != nil && time.Since(at) < readingSnapFresh && at.Format("2006-01-02") == time.Now().Format("2006-01-02") {
+	if snaps != nil && time.Since(at) < readingSnapFresh && at.Format(time.DateOnly) == time.Now().Format(time.DateOnly) {
 		return books, snaps, nil
 	}
 	return snapshotReadingProgress()
@@ -132,7 +132,7 @@ func ReadingActivity(date string) (pages int, finished []string, err error) {
 		return 0, nil, err
 	}
 	pages = progressPages(snaps, date)
-	if t, perr := time.ParseInLocation("2006-01-02", date, time.Local); perr == nil {
+	if t, perr := time.ParseInLocation(time.DateOnly, date, time.Local); perr == nil {
 		if logs, lerr := fetchReadingLogMonth(t.Year(), int(t.Month())); lerr == nil {
 			pages = logs[date]
 		} else {

@@ -31,7 +31,7 @@ func LoadStored(conn *models.Connection, key string) string {
 // SaveStored 는 key 행을 payload 로 upsert 하고 fc_fetchedat 을 지금으로 찍는다.
 func SaveStored(conn *models.Connection, key string, payload []byte) error {
 	manager := models.NewFetchcacheManager(conn)
-	now := time.Now().Format(cacheTimeFormat)
+	now := time.Now().Format(time.DateTime)
 	item := fetchcacheItem(conn, key)
 	if item == nil {
 		return manager.Insert(&models.Fetchcache{Cachekey: key, Payload: string(payload), Fetchedat: now})

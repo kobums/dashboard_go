@@ -114,9 +114,9 @@ func (c *NotifyController) runCheck(mode string) notifyResult {
 	conn := c.NewConnection()
 
 	dates := make([]string, 0, 5)
-	dates = append(dates, base.Format("2006-01-02"))
+	dates = append(dates, base.Format(time.DateOnly))
 	for _, off := range compareOffsets {
-		dates = append(dates, base.AddDate(0, 0, off.days).Format("2006-01-02"))
+		dates = append(dates, base.AddDate(0, 0, off.days).Format(time.DateOnly))
 	}
 
 	steps := queryMetricByDates(conn, "steps", dates)

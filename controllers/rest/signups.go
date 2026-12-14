@@ -171,8 +171,6 @@ type signupSummary struct {
 	Services       []signupStat   `json:"services"`
 }
 
-const dtFmt = "2006-01-02 15:04:05"
-
 func fetchSignupSummary() ([]byte, error) {
 	conn := models.NewConnection()
 	defer conn.Close()
@@ -185,12 +183,12 @@ func fetchSignupSummary() ([]byte, error) {
 	lastWeekNow := now.AddDate(0, 0, -7)
 	firstWeek := week.AddDate(0, 0, -7*(signupWeeks-1))
 
-	out := signupSummary{AsOf: now.Format(dtFmt), WeekStart: week.Format("2006-01-02"), Services: []signupStat{}}
+	out := signupSummary{AsOf: now.Format(time.DateTime), WeekStart: week.Format(time.DateOnly), Services: []signupStat{}}
 
 	for _, s := range signupServices {
 		st := signupStat{Key: s.Key, Name: s.Name, Weekly: make([]signupWeek, signupWeeks)}
 		for i := range st.Weekly {
-			st.Weekly[i].Start = firstWeek.AddDate(0, 0, 7*i).Format("2006-01-02")
+			st.Weekly[i].Start = firstWeek.AddDate(0, 0, 7*i).Format(time.DateOnly)
 		}
 
 		col := s.Column
@@ -201,9 +199,9 @@ func fetchSignupSummary() ([]byte, error) {
 				"COALESCE(SUM("+col+" >= ?), 0), COALESCE(SUM("+col+" >= ? AND "+col+" < ?), 0), "+
 				"COALESCE(SUM("+col+" >= ? AND "+col+" < ?), 0), "+
 				"DATE_FORMAT(MAX("+col+"), '%Y-%m-%d %H:%i:%s') FROM "+s.Table,
-			today.Format(dtFmt), yesterday.Format(dtFmt), today.Format(dtFmt),
-			week.Format(dtFmt), lastWeek.Format(dtFmt), lastWeekNow.Format(dtFmt),
-			lastWeek.Format(dtFmt), week.Format(dtFmt),
+			today.Format(time.DateTime), yesterday.Format(time.DateTime), today.Format(time.DateTime),
+			week.Format(time.DateTime), lastWeek.Format(time.DateTime), lastWeekNow.Format(time.DateTime),
+			lastWeek.Format(time.DateTime), week.Format(time.DateTime),
 		).Scan(&st.Total, &st.Today, &st.Yesterday, &st.ThisWeek, &st.LastWeekSoFar, &st.LastWeek, &last)
 		if err != nil {
 			// 권한 누락·테이블 변경 등 — 서비스 하나 실패가 전체를 막지 않게 표시만 한다.
@@ -219,7 +217,7 @@ func fetchSignupSummary() ([]byte, error) {
 		rows, err := conn.Query(
 			"SELECT DATE_FORMAT(DATE_SUB(DATE("+col+"), INTERVAL WEEKDAY("+col+") DAY), '%Y-%m-%d'), COUNT("+col+") "+
 				"FROM "+s.Table+" WHERE "+col+" >= ? GROUP BY 1",
-			firstWeek.Format(dtFmt),
+			firstWeek.Format(time.DateTime),
 		)
 		if err == nil {
 			idx := map[string]int{}
@@ -273,7 +271,7 @@ func fetchActivity(conn *models.Connection, s signupService, now time.Time) *act
 	st := &activityStat{Weekly: make([]signupWeek, signupWeeks)}
 	idx := map[string]int{}
 	for i := range st.Weekly {
-		st.Weekly[i].Start = firstWeek.AddDate(0, 0, 7*i).Format("2006-01-02")
+		st.Weekly[i].Start = firstWeek.AddDate(0, 0, 7*i).Format(time.DateOnly)
 		idx[st.Weekly[i].Start] = i
 	}
 
@@ -284,9 +282,9 @@ func fetchActivity(conn *models.Connection, s signupService, now time.Time) *act
 			"COUNT(DISTINCT CASE WHEN t >= ? AND t < ? THEN u END), COUNT(DISTINCT CASE WHEN t >= ? AND t < ? THEN u END), "+
 			"COUNT(DISTINCT CASE WHEN t >= ? THEN u END), DATE_FORMAT(MAX(t), '%Y-%m-%d %H:%i:%s') "+
 			"FROM "+union+" WHERE u IS NOT NULL AND u > 0 AND t <= ?",
-		today.Format(dtFmt), week.Format(dtFmt),
-		lastWeek.Format(dtFmt), now.AddDate(0, 0, -7).Format(dtFmt), lastWeek.Format(dtFmt), week.Format(dtFmt),
-		today.AddDate(0, 0, -29).Format(dtFmt), now.Format(dtFmt),
+		today.Format(time.DateTime), week.Format(time.DateTime),
+		lastWeek.Format(time.DateTime), now.AddDate(0, 0, -7).Format(time.DateTime), lastWeek.Format(time.DateTime), week.Format(time.DateTime),
+		today.AddDate(0, 0, -29).Format(time.DateTime), now.Format(time.DateTime),
 	).Scan(&st.Today, &st.ThisWeek, &st.LastWeekSoFar, &st.LastWeek, &st.Last30, &last)
 	if err != nil {
 		log.Error().Str("service", s.Key).Str("part", "activity").Msg(err.Error())
@@ -299,7 +297,7 @@ func fetchActivity(conn *models.Connection, s signupService, now time.Time) *act
 	rows, err := conn.Query(
 		"SELECT DATE_FORMAT(DATE_SUB(DATE(t), INTERVAL WEEKDAY(t) DAY), '%Y-%m-%d'), COUNT(DISTINCT u) "+
 			"FROM "+union+" WHERE u IS NOT NULL AND u > 0 AND t >= ? AND t <= ? GROUP BY 1",
-		firstWeek.Format(dtFmt), now.Format(dtFmt),
+		firstWeek.Format(time.DateTime), now.Format(time.DateTime),
 	)
 	if err != nil {
 		log.Error().Str("service", s.Key).Str("part", "activity-weekly").Msg(err.Error())

@@ -156,7 +156,7 @@ func ensureDietDayPage(date string) (string, error) {
 	if p != nil {
 		return p.Id, nil
 	}
-	t, err := time.ParseInLocation("2006-01-02", date, time.Local)
+	t, err := time.ParseInLocation(time.DateOnly, date, time.Local)
 	if err != nil {
 		return "", err
 	}

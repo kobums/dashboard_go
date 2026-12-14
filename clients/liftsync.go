@@ -63,7 +63,7 @@ func SyncLift() (LiftSyncStatus, error) {
 	liftSyncMutex.Lock()
 	defer liftSyncMutex.Unlock()
 
-	status := LiftSyncStatus{Configured: config.NotionToken != "", LastSyncAt: time.Now().Format("2006-01-02 15:04:05")}
+	status := LiftSyncStatus{Configured: config.NotionToken != "", LastSyncAt: time.Now().Format(time.DateTime)}
 	if !status.Configured {
 		status.Error = errNotionDisabled.Error()
 		setLiftStatus(status)

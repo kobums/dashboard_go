@@ -68,7 +68,7 @@ func BackfillDev() (map[string]int, error) {
 			return nil, fmt.Errorf("github createdAt: %w", err)
 		}
 		now := time.Now()
-		log.Info().Str("createdAt", created.Format("2006-01-02")).Msg("github account")
+		log.Info().Str("createdAt", created.Format(time.DateOnly)).Msg("github account")
 
 		for year := created.Year(); year <= now.Year(); year++ {
 			from := time.Date(year, 1, 1, 0, 0, 0, 0, time.UTC)

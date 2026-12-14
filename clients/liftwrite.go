@@ -43,7 +43,7 @@ type LiftLogInput struct {
 
 // validDate 는 YYYY-MM-DD 형식인지 본다 (웨이트·식단 입력 공용).
 func validDate(date string) error {
-	if _, err := time.Parse("2006-01-02", date); err != nil {
+	if _, err := time.Parse(time.DateOnly, date); err != nil {
 		return fmt.Errorf("날짜 형식은 YYYY-MM-DD")
 	}
 	return nil

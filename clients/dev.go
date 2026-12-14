@@ -98,7 +98,7 @@ func FetchDevSummary(days int) ([]byte, error) {
 			}
 			minRows.Close()
 			if minDate != nil && len(*minDate) >= 10 {
-				if parsed, err := time.ParseInLocation("2006-01-02", (*minDate)[:10], time.Local); err == nil {
+				if parsed, err := time.ParseInLocation(time.DateOnly, (*minDate)[:10], time.Local); err == nil {
 					from = parsed
 				}
 			}
@@ -106,7 +106,7 @@ func FetchDevSummary(days int) ([]byte, error) {
 	}
 
 	// devstat_tb 에서 구간 데이터를 읽어 조립 (fetch 실패 시에도 마지막 저장분 사용)
-	fromStr := from.Format("2006-01-02")
+	fromStr := from.Format(time.DateOnly)
 	manager := models.NewDevstatManager(conn)
 	rows := manager.Find([]interface{}{
 		models.Where{Column: "statdate", Value: fromStr, Compare: ">="},
@@ -132,7 +132,7 @@ func FetchDevSummary(days int) ([]byte, error) {
 	// from~to 전 구간을 하루 단위로 채운다(빈 날은 0).
 	var calendar []calendarDay
 	for d := from; !d.After(to); d = d.AddDate(0, 0, 1) {
-		key := d.Format("2006-01-02")
+		key := d.Format(time.DateOnly)
 		gh := ghMap[key]
 		gl := glMap[key]
 		calendar = append(calendar, calendarDay{Date: key, Github: gh, Gitlab: gl, Total: gh + gl})
@@ -152,7 +152,7 @@ func FetchDevSummary(days int) ([]byte, error) {
 	summary := map[string]interface{}{
 		"days":     days,
 		"from":     fromStr,
-		"to":       to.Format("2006-01-02"),
+		"to":       to.Format(time.DateOnly),
 		"calendar": calendar,
 		"total": map[string]int{
 			"github": ghTotal,

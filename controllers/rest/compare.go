@@ -58,12 +58,12 @@ var (
 )
 
 func (c *CompareController) Compare(dateStr string) {
-	base, err := time.ParseInLocation("2006-01-02", dateStr, time.Local)
+	base, err := time.ParseInLocation(time.DateOnly, dateStr, time.Local)
 	if err != nil {
 		base = time.Now()
 	}
 	base = startOfDay(base)
-	memoKey := base.Format("2006-01-02")
+	memoKey := base.Format(time.DateOnly)
 
 	if v, ok := compareMemo.Load(memoKey); ok {
 		cached := v.(compareResult)
@@ -107,7 +107,7 @@ func computeCompareResult(base time.Time) compareResult {
 	}
 
 	return compareResult{
-		baseDate:     base.Format("2006-01-02"),
+		baseDate:     base.Format(time.DateOnly),
 		weekdayLabel: weekdayKo[int(base.Weekday())],
 		points:       points,
 		at:           time.Now(),
@@ -133,7 +133,7 @@ func buildUnifiedPoints(conn *models.Connection, base time.Time) []unifiedPoint 
 	dates := make([]string, len(unifiedOffsets))
 	points := make([]unifiedPoint, len(unifiedOffsets))
 	for i, off := range unifiedOffsets {
-		d := base.AddDate(0, 0, off.days).Format("2006-01-02")
+		d := base.AddDate(0, 0, off.days).Format(time.DateOnly)
 		dates[i] = d
 		points[i] = unifiedPoint{Label: off.label, Date: d}
 	}

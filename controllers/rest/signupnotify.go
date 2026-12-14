@@ -41,7 +41,7 @@ func NewSignupsSince(since map[string]string) ([]NewSignup, map[string]string) {
 				// 워터마크는 마이크로초까지 — 초 단위로 자르면 소수 초를 저장하는 컬럼(risksync·Prisma)의
 				// 마지막 행이 계속 "워터마크보다 큼"이 되어 5분마다 재발송된다
 				"DATE_FORMAT(MAX("+col+"), '%Y-%m-%d %H:%i:%s.%f') FROM "+s.Table+" WHERE "+col+" <= ?",
-			prev, today.Format(dtFmt), now.Format(dtFmt),
+			prev, today.Format(time.DateTime), now.Format(time.DateTime),
 		).Scan(&count, &todayCount, &latest)
 		if err != nil {
 			log.Error().Str("service", s.Key).Str("part", "signup-notify").Msg(err.Error())
